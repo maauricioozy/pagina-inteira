@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>Página Inteira</title>
+  <link rel="stylesheet" href="tela.css">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <p class="nome">Página Inteira <span id="quanto"></span></p>
+  <h1 id="status" role="status">Preparando a página</h1>
+  <div id="barra" class="barra" role="progressbar" aria-labelledby="status" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+  <p id="nota"></p>
+  <div class="acoes">
+    <button id="parar" hidden>Parar aqui</button>
+    <button id="cancelar">Cancelar</button>
+    <button id="tentar" class="principal" hidden>Tentar de novo</button>
+  </div>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

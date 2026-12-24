@@ -1,0 +1,40 @@
+name: Algo não funcionou
+description: Conte o que aconteceu. Não precisa entender de programação.
+labels: [defeito]
+body:
+  - type: dropdown
+    id: tipo
+    attributes:
+      label: O que deu errado?
+      options:
+        - A imagem ou o PDF saiu errado
+        - Não capturou, ou parou no meio
+        - A página ficou diferente depois da captura
+        - Não consegui instalar
+        - Outra coisa
+    validations:
+      required: true
+  - type: textarea
+    id: aconteceu
+    attributes:
+      label: O que aconteceu?
+      description: O que você fez, o que esperava e o que apareceu. Se a extensão mostrou um recado, copie o texto. Um print ajuda muito, mas cubra nomes e dados pessoais.
+    validations:
+      required: true
+  - type: input
+    id: endereco
+    attributes:
+      label: Endereço da página
+      description: Só se ela for pública. Se precisa de login, escreva apenas o nome do site.
+  - type: input
+    id: navegador
+    attributes:
+      label: Navegador e sistema
+      description: Por exemplo, Chrome 161 no Windows 11. A versão aparece em chrome://version.
+    validations:
+      required: true
+  - type: input
+    id: versao
+    attributes:
+      label: Versão da extensão
+      description: Está ao lado do nome dela, em chrome://extensions.

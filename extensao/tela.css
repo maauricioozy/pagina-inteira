@@ -1,0 +1,79 @@
+/* O que a janelinha e a tela de resultado têm em comum: cores, letra e botões, no claro e no escuro. */
+
+:root {
+  color-scheme: light dark;
+  --tinta: #141416;
+  --tinta2: #3a3a3e;
+  --apagado: #6a6a70;
+  --papel: #fbfbfa;
+  --papel2: #f0f0ed;
+  --nevoa: #e3e3e0;
+  --filete: #d2d2ce;
+  --jade: #0f7b6c;
+  --alerta: #7a4f00;
+  --alerta-nevoa: #fbf1da;
+  --erro: #b3261e;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --tinta: #f4f4f2;
+    --tinta2: #d6d6d2;
+    --apagado: #a0a0a6;
+    --papel: #141416;
+    --papel2: #1e1e21;
+    --nevoa: #2a2a2e;
+    --filete: #3f3f44;
+    --jade: #5fd6bd;
+    --alerta: #f0c36a;
+    --alerta-nevoa: #2b2414;
+    --erro: #ff9a90;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--papel);
+  color: var(--tinta2);
+  font: 13px/1.5 system-ui, "Segoe UI", Roboto, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+[hidden] { display: none !important; }
+
+button {
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--filete);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--tinta);
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .12s, border-color .12s;
+}
+
+button:hover { background: var(--nevoa); }
+button:active { border-color: var(--apagado); }
+button:disabled { opacity: .5; cursor: default; background: transparent; }
+
+button.principal { border-color: var(--tinta); background: var(--tinta); color: var(--papel); }
+button.principal:hover { background: var(--tinta2); border-color: var(--tinta2); }
+button.principal:disabled { background: var(--tinta); }
+
+:focus-visible { outline: 2px solid var(--jade); outline-offset: 2px; }
+
+/* Barra de andamento. Sem data-parte ela corre de um lado para o outro: ainda não dá para saber quanto falta. */
+.barra { height: 4px; border-radius: 2px; background: var(--nevoa); overflow: hidden; }
+.barra i { display: block; height: 100%; width: 100%; border-radius: 2px; background: var(--jade); transform-origin: left; transform: scaleX(var(--parte, 0)); transition: transform .2s ease-out; }
+.barra:not([data-parte]) i { width: 32%; animation: vaivem 1.3s ease-in-out infinite alternate; transform: none; transition: none; }
+@keyframes vaivem { from { transform: translateX(-10%); } to { transform: translateX(222%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .barra:not([data-parte]) i { width: 100%; animation: none; opacity: .45; }
+  * { transition: none !important; }
+}

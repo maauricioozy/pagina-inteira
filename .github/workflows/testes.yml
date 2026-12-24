@@ -1,0 +1,47 @@
+name: testes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testes-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testes:
+    name: ${{ matrix.nome }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nome: 78 páginas de teste
+            arquivos: paginas.test.mjs longas.test.mjs
+          - nome: Uso, resultado, limites e pacote
+            arquivos: uso.test.mjs resultado.test.mjs limites.test.mjs pacote.test.mjs
+          - nome: Zoom e escala do Windows
+            arquivos: escalas.test.mjs
+    defaults:
+      run:
+        working-directory: testes
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+      # Os testes usam a extensão do ZIP, a mesma que a pessoa baixa, em uma pasta com espaço no nome
+      - name: Montar e extrair o ZIP
+        working-directory: .
+        run: |
+          git archive --format=zip -o "$env:RUNNER_TEMP/pagina-inteira.zip" HEAD
+          Expand-Archive "$env:RUNNER_TEMP/pagina-inteira.zip" "$env:RUNNER_TEMP/pagina inteira"
+          "EXTENSAO=$env:RUNNER_TEMP/pagina inteira/extensao" >> $env:GITHUB_ENV
+      - run: npm install
+      - run: npm run preparar
+      - run: node --test --test-concurrency=2 --test-timeout=300000 ${{ matrix.arquivos }}

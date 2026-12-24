@@ -1,0 +1,10 @@
+# Testes: o que o npm install deixa
+node_modules/
+package-lock.json
+
+# Editores e sistema
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini

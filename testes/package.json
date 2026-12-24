@@ -1,0 +1,16 @@
+{
+  "name": "pagina-inteira-testes",
+  "private": true,
+  "type": "module",
+  "description": "Testes da extensão Página Inteira. A extensão em si não usa nada daqui.",
+  "scripts": {
+    "preparar": "playwright install chromium",
+    "test": "node --test --test-concurrency=3 --test-timeout=300000",
+    "paginas": "node apoio/servidor.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.66.1"
+  },
+  "engines": { "node": ">=20.11" },
+  "license": "MIT"
+}

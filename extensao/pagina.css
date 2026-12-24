@@ -1,0 +1,96 @@
+/* Inserido na página só durante a captura, com a força de folha do usuário (vence o !important do site
+   e não é barrado pela política de segurança da página). Tudo aqui depende de atributos data-pi-*,
+   que somem no fim: mesmo que a folha sobre, ela não faz mais nada. */
+
+html[data-pi-ativa],
+html[data-pi-ativa] > body,
+[data-pi-rola] {
+  scroll-behavior: auto !important;
+  scroll-snap-type: none !important;
+  overflow-anchor: none !important;
+}
+
+[data-pi-rola="lisa"] {
+  scrollbar-color: transparent transparent !important;
+}
+
+/* Fixo que se repetiria a cada foto. O filho com visibility própria também precisa sumir. */
+[data-pi-marca="oculto"],
+[data-pi-marca="oculto"] *,
+[data-pi-marca="casca"] * {
+  visibility: hidden !important;
+  transition: none !important;
+}
+
+[data-pi-marca="oculto"] {
+  opacity: 0 !important;
+}
+
+/* Grudado (sticky) volta ao lugar natural, sem mudar o espaço que ocupa. */
+[data-pi-marca="solto"] {
+  position: relative !important;
+  inset: auto !important;
+  transition: none !important;
+}
+
+/* A página inteira mora numa camada fixa que o site empurra por conta própria: durante a captura, vira página comum. */
+[data-pi-marca="pagina"] {
+  position: absolute !important;
+  inset: 0 0 auto !important;
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+
+[data-pi-marca="pagina"],
+[data-pi-marca="folha"] {
+  transform: none !important;
+  translate: none !important;
+  transition: none !important;
+}
+
+/* Camada fixa vista pela janela de uma seção: passa a rolar junto com a seção. */
+[data-pi-palco] {
+  will-change: transform !important;
+}
+
+[data-pi-fundo] {
+  background-attachment: scroll !important;
+}
+
+/* Peça que desliza com a rolagem fica como saiu na foto, e fundo preso na janela fica no lugar dele na
+   página. As regras com os valores nascem em pagina.js. */
+[data-pi-preso],
+[data-pi-camada] {
+  transition: none !important;
+}
+
+/* No instante em que é medido, o fundo precisa responder onde aparece. */
+[data-pi-camada="solta"],
+[data-pi-camada="solta"] * {
+  pointer-events: auto !important;
+}
+
+/* Página travada por aviso ou menu aberto. */
+html[data-pi-destravada],
+html[data-pi-destravada] > body {
+  overflow: visible !important;
+  position: static !important;
+  height: auto !important;
+  max-height: none !important;
+}
+
+/* Sem rolar: para páginas que desfazem a rolagem, o conteúdo inteiro é deslocado para cima. */
+html[data-pi-desloca] {
+  overflow: hidden !important;
+  overflow-anchor: none !important;
+}
+
+html[data-pi-desloca="barra"] {
+  overflow-y: scroll !important;
+}
+
+html[data-pi-desloca] > body {
+  transform: translateY(var(--pi-desloca, 0)) !important;
+  transition: none !important;
+}

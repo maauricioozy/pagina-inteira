@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "Outra extensão (teste)",
+  "version": "1.0",
+  "description": "Coloca um quadro próprio em toda página, como fazem os gerenciadores de senha.",
+  "content_scripts": [{ "matches": ["http://127.0.0.1/*"], "js": ["quadro.js"] }],
+  "web_accessible_resources": [{ "resources": ["quadro.html"], "matches": ["<all_urls>"] }]
+}

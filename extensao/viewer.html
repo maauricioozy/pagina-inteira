@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>Página Inteira</title>
+  <link rel="icon" href="icons/icon32.png">
+  <link rel="stylesheet" href="tela.css">
+  <link rel="stylesheet" href="viewer.css">
+</head>
+<body>
+  <header>
+    <img src="icons/icon48.png" alt="" width="28" height="28">
+    <div class="origem">
+      <h1 id="titulo">Página Inteira</h1>
+      <a id="url" target="_blank" rel="noreferrer"></a>
+    </div>
+    <div class="acoes">
+      <button id="copiar" disabled>Copiar</button>
+      <button id="pdf" disabled>Baixar PDF</button>
+      <button id="baixar" class="principal" disabled>Baixar imagem</button>
+    </div>
+  </header>
+
+  <div id="carregando" role="status">
+    <p>Montando a imagem</p>
+    <div class="barra"><i></i></div>
+  </div>
+
+  <div id="sobre" hidden>
+    <p id="info"></p>
+    <button id="direto" class="discreto">Saiu errado? Capturar sem rolar</button>
+  </div>
+  <div id="avisos"></div>
+  <main id="partes"></main>
+
+  <div id="toast" role="status" hidden><span></span><button id="pasta" class="discreto" hidden>Mostrar na pasta</button></div>
+  <script type="module" src="viewer.js"></script>
+</body>
+</html>

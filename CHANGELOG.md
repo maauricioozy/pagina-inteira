@@ -1,0 +1,15 @@
+# Histórico de mudanças
+
+## 2.0.1 (24/12/2026)
+
+Primeira versão pública. As anteriores foram de uso próprio.
+
+- Captura a página do começo ao fim com um clique. Cabeçalho, menu e botão que acompanham a rolagem saem uma vez só.
+- Funciona em aplicativo que rola por dentro, em conversa que busca mensagens antigas e em página mais larga que a janela.
+- Espera as imagens chegarem e refaz a tela que mudou durante a captura.
+- Continua se você trocar de aba ou cobrir o Chrome. Com a janela minimizada, espera você abrir de novo.
+- Letra nítida com zoom no navegador e com o Windows de 100% a 200%.
+- Janelinha com o andamento, **Parar aqui** e **Cancelar**, que devolve a página ao que era.
+- Resultado em outra aba, para copiar, baixar em PNG ou gerar PDF em A4, com o corte no espaço entre as linhas.
+- Avisa quando algo ficou de fora, e só diz que salvou depois de o arquivo chegar ao disco.
+- Nada sai do computador: a extensão é proibida de conversar com a internet.
