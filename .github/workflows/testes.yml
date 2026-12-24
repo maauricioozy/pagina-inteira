@@ -22,7 +22,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - nome: 78 páginas de teste
+          - nome: Páginas de teste
             arquivos: paginas.test.mjs longas.test.mjs
           - nome: Uso, resultado, limites e pacote
             arquivos: uso.test.mjs resultado.test.mjs limites.test.mjs pacote.test.mjs

@@ -598,6 +598,10 @@ class Captura {
       if (c.acima) this.sobe = true;
       if (c.dpr !== dpr || c.jw !== m.jw) throw new Falha('mudou', 'A janela mudou de tamanho no meio da captura.');
       if (c.sumiu) throw new Falha('mudou', 'A página se refez no meio da captura.');
+      if (c.desenhando) {
+        await dormir(8);
+        continue;
+      }
 
       const passou = performance.now() - chegou;
       const rede = motor.baixando(chegou - 30, c);

@@ -136,11 +136,8 @@ What it doesn't do:
 - An endless page stops at 120,000 pixels, with a notice. A very tall page is split into images of up to 16,000 pixels that fit together.
 - A minimized window pauses the capture until you open it again, because Chrome doesn't draw minimized pages.
 - A click while the page is still blank has to be repeated once it shows up. That is a Chrome rule.
+- A bar that the site only creates or shows after the click can be missing from the image, with no notice. Wait for the page to finish opening.
 - With little free memory, it hands over what fit and says so. If far too little is left, Chrome drops the capture, and the page goes back to normal. A 90,000-pixel page needs about 330 MB with Windows at 100% and 820 MB at 200%.
-
-Known defect, being fixed:
-
-- The bar fixed at the top can be missing from the image, with no notice. It happened in some of the captures of one of the sites tested. There, **Capturar sem rolar** (capture without scrolling) brought the bar in all 8 attempts.
 
 What was not tested:
 
@@ -211,7 +208,7 @@ npm run preparar
 npm test
 ```
 
-There are 178 tests. Every test page carries a colored ruler that stores the number of each row, and the test reads the captured image to find rows that are missing, repeated or blurred. `npm run paginas` serves those pages at `http://127.0.0.1:8123`, so you can repeat any case by hand.
+There are 183 tests. Every test page carries a colored ruler that stores the number of each row, and the test reads the captured image to find rows that are missing, repeated or blurred. `npm run paginas` serves those pages at `http://127.0.0.1:8123`, so you can repeat any case by hand.
 
 Want to improve something? Start with [CONTRIBUTING.md](.github/CONTRIBUTING.md). Found a security flaw? See [SECURITY.md](.github/SECURITY.md).
 

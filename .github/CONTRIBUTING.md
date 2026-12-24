@@ -10,7 +10,7 @@ Abra uma [issue](https://github.com/maauricioozy/pagina-inteira/issues/new/choos
 
 1. Faça um fork e crie um ramo.
 2. Carregue a pasta `extensao` no Chrome, como explica o [README](../README.md#instalar). Depois de cada mudança, clique no botão de recarregar do cartão dela, em `chrome://extensions`.
-3. Rode os testes, com o Node 20.11 ou mais novo. São 178, em um navegador separado do seu e sem abrir janela. No computador do autor, levam uns 5 minutos:
+3. Rode os testes, com o Node 20.11 ou mais novo. São 183, em um navegador separado do seu e sem abrir janela. No computador do autor, levam uns 5 minutos:
 
    ```powershell
    cd testes

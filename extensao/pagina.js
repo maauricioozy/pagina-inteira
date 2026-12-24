@@ -54,10 +54,14 @@
   const desistidos = new WeakSet();         // imagens e quadros que não chegaram a tempo
   let marcados = new Set(), folhas = new Map(), pausadas = [], videos = [], fundos = new Map();
   let presos = new Set(), regras = new Map(), etiqueta = 0; // peças que ficam como saíram na foto, e as folhas de estilo que as prendem
+  let porDesenhar = false, espera = 0;      // animação levada ao fim que o navegador ainda não desenhou, e desde quando a captura espera por isso
+  let aceitou = false;                      // a foto anterior valeu, e as peças que deslizam ainda não foram presas
   let agitados = new Set(), seguros = new Set(); // os que não sossegam: os que se mexeram desde a última conferida, e os parados só para a foto
   const teimosos = new WeakSet();           // os que não deu para segurar
   let camadas = new Map();                  // fundos presos na janela -> onde cada um fica em cada abertura da página
   let falsas = [];                          // os mesmos fundos, feitos com ::before e ::after
+  let cobertas = new Set(), espiou = 0;     // barras que a capa cobria na foto do alto, e quando foi a última olhada lá em cima
+  const resolvidas = new WeakSet();         // as que já estão naquela foto ou já fizeram a captura recomeçar
   let antigos = null, recentes = new Map(); // { style, class } que cada elemento tinha na última foto aceita e na última conferida, se mudou desde então
   let trocados = new Set();                 // onde o conteúdo mudou desde a última foto aceita
   let ancoras = [], novas = [];             // pontos de referência da última foto aceita e da que está sendo tirada
@@ -558,6 +562,34 @@
   }
 
   /**
+   * Camada pequena que aparece na página toda não é fundo, é barra. Muito site abre com o cabeçalho atrás da capa e só
+   * o traz para a frente quando acaba de se montar. Vale para ela a regra das outras: aparece na foto do alto e some
+   * nas seguintes.
+   */
+  function virouBarra(n, c, r) {
+    camadas.delete(n);
+    if (ultimaFase === 'primeira' && r.top < innerHeight * 0.5) { resolvidas.add(n); return; }
+    marcar(n, 'oculto');
+    if (c.aberturas.length > 1 || resolvidas.has(n)) return;
+    cobertas.add(n);
+    espiou = 0;
+  }
+
+  /** A barra que a capa cobria na foto do alto já se vê lá em cima? Então aquela foto ficou velha. */
+  function barraNoAlto(noFim) {
+    if (!cobertas.size || mexeram < espiou || (!noFim && performance.now() - espiou < 300)) return false;
+    espiou = performance.now();
+    const { y, x } = posicao(), lista = [...cobertas].filter((n) => n.isConnected);
+    for (const n of lista) { n.removeAttribute('data-pi-marca'); marcar(n, 'solta', 'data-pi-camada'); }
+    levar(0, x);
+    const chegaram = lista.filter((n) => n.getBoundingClientRect().top < innerHeight * 0.5 && trechosDe(n).length);
+    levar(y, x);
+    for (const n of lista) { marcar(n, 'oculto'); marcar(n, '', 'data-pi-camada'); }
+    for (const n of chegaram) { cobertas.delete(n); resolvidas.add(n); }
+    return chegaram.length > 0;
+  }
+
+  /**
    * Põe cada camada no lugar para esta foto. `outra`: altura da tela em que começa uma abertura que pede a camada
    * em outra posição, e por isso outra foto. `presa`: há foto de fundo que vai mesmo se repetir a cada tela.
    */
@@ -592,7 +624,7 @@
       const proxima = i < 0 ? null : vistas.slice(i + 1).find((v) => v.o.topo !== o.topo);
       if (proxima) outra = Math.min(outra ?? Infinity, proxima.de);
       if (o.topo === null) {
-        if (r.height < g.h * 0.9) { camadas.delete(n); marcar(n, 'oculto'); } else presa = true;
+        if (r.height < g.h * 0.9) virouBarra(n, c, r); else presa = true;
         continue;
       }
       const medidas = o.alto ? [['top', '0px'], ['bottom', 'auto'], ['height', `${o.alto}px`], ['max-height', 'none']] : [];
@@ -1119,8 +1151,14 @@
   /** No fim da página: ficou para trás algum pedaço que só se completou depois da foto? */
   function conferir(ate) {
     if (ate !== null) aceitar(ate);
-    return { tarde: mudouDepois(true), perdidas: perdidas() };
+    abrirEscudo(true);
+    const velha = barraNoAlto(true);
+    abrirEscudo(false);
+    return { tarde: velha ? refazerDe(0) : mudouDepois(true), perdidas: perdidas() };
   }
+
+  /** O que já está na imagem desta linha em diante ficou velho. */
+  const refazerDe = (linha) => ({ vista: NADA, cheia: linha, resto: NADA, vazios: [], lote: true, ensina: false, ha: 0 });
 
   /** A captura vai refazer a imagem a partir desta linha. Devolve onde ela está na página agora. */
   function retomar(linha) {
@@ -1261,7 +1299,11 @@
     return { faltam, prometidas, adiante, desenha, porEncher: porEncher(), letras: document.fonts?.status === 'loading' };
   }
 
-  /** Leva as animações ao fim (as que têm fim) e congela as infinitas e os vídeos de fundo, para não aparecer a emenda. */
+  /**
+   * Leva as animações ao fim (as que têm fim) e congela as infinitas e os vídeos de fundo, para não aparecer a emenda.
+   * Quem guarda o estado final precisa de um quadro para ser desenhado: se antes disso alguém pergunta o que há em um
+   * ponto da tela, o Chrome dá o desenho por feito, e a peça fica invisível.
+   */
   function acalmarAnimacoes() {
     for (const raiz of [document, ...folhas.keys(), ...(alvo.quadro ? [alvo.doc] : [])]) {
       for (const v of raiz.querySelectorAll('video')) {
@@ -1276,7 +1318,11 @@
             // Animação presa à rolagem: congela como se o elemento estivesse no meio da tela.
             if (!pausadas.includes(a)) { a.pause(); a.currentTime = CSS.percent(50); pausadas.push(a); }
           } else if (a.playState === 'running' && !(globalThis.ScrollTimeline && a.timeline instanceof ScrollTimeline)) {
-            if (a.effect?.getComputedTiming().endTime === Infinity) { a.pause(); pausadas.push(a); } else a.finish();
+            if (a.effect?.getComputedTiming().endTime === Infinity) { a.pause(); pausadas.push(a); continue; }
+            a.finish();
+            if (porDesenhar || (a.effect?.getComputedTiming().progress ?? null) === null) continue;
+            porDesenhar = true;
+            requestAnimationFrame(() => { porDesenhar = false; });
           }
         } catch { /* animação que não aceita: deixa correr */ }
       }
@@ -1398,7 +1444,9 @@
     trocados = new Set();
     agitados = new Set();
     camadas = new Map();
+    cobertas = new Set();
     falsas = [];
+    porDesenhar = aceitou = false;
     mudancas = [];
     ancoras = [];
     novas = [];
@@ -1482,18 +1530,20 @@
    * `espiando`: ainda não é hora da foto, só ver se falta algo. Pula o que pesa em página grande.
    */
   function passo(y, x, fase, aceitoAte, desistir, espiando) {
-    if (aceitoAte !== null) aceitar(aceitoAte);
+    if (aceitoAte !== null) { aceitar(aceitoAte); aceitou = true; }
     let entrou = null, camada = null;
-    if (espiando) {
-      ir(y, x);
-      acalmarAnimacoes();
-    } else {
+    if (!espiando) enquadrar(fase);
+    ir(y, x);
+    acalmarAnimacoes();
+    // Página que não para de animar, ou que proíbe scripts, nunca avisa que desenhou: a espera tem limite.
+    const desenhando = !espiando && porDesenhar && performance.now() - (espera ||= performance.now()) < 150;
+    if (!espiando && !desenhando) {
+      porDesenhar = false;
+      espera = 0;
       abrirEscudo(true);
-      enquadrar(fase);
-      ir(y, x);
-      acalmarAnimacoes();
       // Medir com o estilo antigo pode religar a transição do site: por isso as animações vão ao fim outra vez.
-      const mexi = prenderEfeitos(aceitoAte !== null);
+      const mexi = prenderEfeitos(aceitou);
+      aceitou = false;
       if (arrumarFlutuantes(fase) + mexi) { ir(y, x); acalmarAnimacoes(); }
       segurar();
       andado = quantoAndou(ancoras, desvio);
@@ -1502,11 +1552,12 @@
         acima ||= entrou === null;
       }
       camada = assentarCamadas();
+      if (barraNoAlto()) entrou = 0;
       novas = lancarAncoras();
       abrirEscudo(false);
     }
     const falta = { ...pendencias(desistir), ...aSurgir(desistir) };
-    const tarde = entrou === null ? mudouDepois() : { vista: NADA, cheia: entrou, resto: NADA, vazios: [], lote: true, ensina: false, ha: 0 };
+    const tarde = entrou === null ? mudouDepois() : refazerDe(entrou);
     conferida = performance.now();
     recentes = new Map();
     agitados = new Set();
@@ -1514,7 +1565,7 @@
       ...janela(), ...marcarMaximo(), regiao: regiao(), ...falta, andado, tarde, cresce, perdidas: perdidas(),
       sossego: conferida - mutacao, mexida: conferida - mexeram,
       entrou: entrada > rolou, atraso: Math.max(0, entrada - rolou), desdeRolou: conferida - rolou, desdeChegada: conferida - chegada,
-      recicla, acima, ...camada
+      recicla, acima, desenhando, ...camada
     };
   }
 

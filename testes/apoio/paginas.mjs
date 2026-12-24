@@ -62,6 +62,11 @@ const leitor = (espera) => doc('Leitor de quadrinhos', `html,body{height:100%;ov
       document.querySelector('.barra').classList.toggle('some',y>antes&&!fim);antes=y;document.querySelector('#n').textContent=Math.min(12,1+Math.floor((y+400)/1150));buscar()});buscar()}
   let relogio;addEventListener('resize',()=>{clearTimeout(relogio);relogio=setTimeout(()=>{if(${espera})document.querySelector('#leitor').textContent='Carregando';setTimeout(montar,${espera})},350)});montar();`);
 
+/** Barra do alto que nasce atrás da capa. `chegada`: o que a traz para a frente, já com a animação de entrada. */
+const coberta = (chegada) => doc('Barra atrás da capa', `${TOPO_FIXO}.topo{z-index:1}.topo.pronta{z-index:9;animation:desce .6s .15s both}@keyframes desce{from{opacity:0;transform:translateY(-20px)}}
+  .capa0{position:relative;z-index:5;height:500px;padding:120px 80px;background:#dfe7ef}`,
+  CAB + '<div class="capa0"><h1>Capa</h1></div>' + montar(faixa(8, 700)), `const t=document.querySelector('.topo'),chegar=()=>t.classList.add('pronta');${chegada}`);
+
 /** Faixas de cor viva, cada uma com 100 px: cortada ou repetida pela emenda, alguma sai com outra altura. */
 const listras = (n) => `repeating-linear-gradient(${['#e6194b', '#3cb44b', '#4363d8'].map((c, i) => `${c} ${i * 100}px ${(i + 1) * 100}px`).join(',')}) 0 0/100% ${n * 100}px no-repeat`;
 const PECA = `.peca{position:absolute;right:80px;top:150px;width:300px;height:400px;background:${listras(4)}}
@@ -124,6 +129,39 @@ export const PAGINAS = {
       .vaga{display:none;height:60px}.fixa+.vaga{display:block}`,
       `<header class="topo">Barra que vira fixa${marca('topo')}</header><div class="vaga"></div>` + montar(faixa(8, 700)),
       `const t=document.querySelector('.topo');addEventListener('scroll',()=>t.classList.toggle('fixa',scrollY>300));`)
+  },
+
+  'cabecalho-tardio': {
+    sobre: 'barra que nasce atrás da capa e vem para a frente quando o site acaba de se montar, com a captura já começada',
+    blocos: faixa(8, 700), antes: 500, marcas: { topo: 1 },
+    corpo: () => coberta('const o=new MutationObserver(()=>{o.disconnect();setTimeout(chegar)});o.observe(t,{attributes:true})')
+  },
+
+  'cabecalho-atrasado': {
+    sobre: 'a mesma barra, que só chega depois da primeira foto',
+    blocos: faixa(8, 700), antes: 500, marcas: { topo: 1 },
+    corpo: () => coberta("addEventListener('scroll',()=>{if(scrollY>300)chegar()})")
+  },
+
+  'cabecalho-no-fim': {
+    sobre: 'a mesma barra, que só chega com a última foto já tirada',
+    blocos: faixa(8, 700), antes: 500, marcas: { topo: 1 },
+    corpo: () => coberta("addEventListener('scroll',()=>{if(scrollY+innerHeight>document.body.scrollHeight-2)chegar()})")
+  },
+
+  'entra-em-cena': {
+    sobre: 'blocos que surgem em cascata, com a captura já começada, por animação que guarda o estado final (CSS e script)',
+    blocos: faixa(40, 140), marcas: {},
+    corpo: () => doc('Entram em cena', '.bloco{opacity:0}.entrou{animation:surge 1s both}@keyframes surge{from{opacity:0;transform:translate3d(0,40px,0)}to{opacity:1}}', montar(faixa(40, 140)),
+      `const b=[...document.querySelectorAll('.bloco')],surgir=n=>b.indexOf(n)%2?n.animate({opacity:[0,1]},{duration:600,fill:'both'}):n.classList.add('entrou');
+      const o=new IntersectionObserver(l=>l.filter(e=>e.isIntersecting).forEach((e,i)=>{o.unobserve(e.target);setTimeout(surgir,i*30,e.target)}));
+      const m=new MutationObserver(()=>{m.disconnect();b.forEach(n=>o.observe(n))});m.observe(document,{attributes:true,childList:true,subtree:true})`)
+  },
+
+  'cabecalho-coberto': {
+    sobre: 'barra que a capa cobre de propósito: no alto da página ela nunca aparece',
+    blocos: faixa(8, 700), antes: 500, marcas: { topo: 0 },
+    corpo: () => coberta("addEventListener('scroll',()=>t.classList.toggle('pronta',scrollY>300))")
   },
 
   grudados: {

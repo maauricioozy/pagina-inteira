@@ -134,11 +134,8 @@ O que ela não faz:
 - Página sem fim para em 120 mil pixels, com aviso. Página muito alta sai dividida em imagens de até 16 mil pixels, que se encaixam.
 - Janela minimizada pausa a captura até você abrir de novo, porque o Chrome não desenha página minimizada.
 - Clique com a página ainda em branco precisa ser repetido quando ela aparecer. É regra do Chrome.
+- Barra que o site só cria ou só mostra depois do clique pode faltar na imagem, sem aviso. Espere a página terminar de abrir.
 - Com pouca memória livre, ela entrega o que coube e avisa. Se faltar muita, o Chrome derruba a captura, e a página volta ao normal. Uma página de 90 mil pixels pede perto de 330 MB com o Windows em 100% e de 820 MB em 200%.
-
-Defeito conhecido, em conserto:
-
-- A barra fixa do alto pode faltar na imagem, sem aviso. Aconteceu em parte das capturas de um dos sites testados. Nele, **Capturar sem rolar** trouxe a barra nas 8 tentativas.
 
 O que não foi testado:
 
@@ -209,7 +206,7 @@ npm run preparar
 npm test
 ```
 
-São 178 testes. Cada página de teste tem uma régua colorida que guarda o número de cada linha, e o teste lê a imagem capturada para achar linha que faltou, repetiu ou saiu borrada. `npm run paginas` abre essas páginas em `http://127.0.0.1:8123`, para repetir qualquer caso à mão.
+São 183 testes. Cada página de teste tem uma régua colorida que guarda o número de cada linha, e o teste lê a imagem capturada para achar linha que faltou, repetiu ou saiu borrada. `npm run paginas` abre essas páginas em `http://127.0.0.1:8123`, para repetir qualquer caso à mão.
 
 Quer melhorar alguma coisa? Comece pelo [CONTRIBUTING.md](.github/CONTRIBUTING.md). Achou uma falha de segurança? Veja o [SECURITY.md](.github/SECURITY.md).
 

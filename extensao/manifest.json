@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Página Inteira",
   "short_name": "Página Inteira",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "description": "Captura a página inteira em imagem ou PDF, inclusive aplicativos que rolam por dentro. Tudo fica no seu computador.",
   "minimum_chrome_version": "141",
   "incognito": "split",

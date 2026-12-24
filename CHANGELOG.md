@@ -1,5 +1,10 @@
 # Histórico de mudanças
 
+## 2.0.3 (24/12/2026)
+
+- A barra fixa do alto não some mais em site que abre com ela atrás da foto de capa e só depois a traz para a frente.
+- Bloco que entra em cena com animação sai inteiro. Antes, podia sair transparente, sem aviso.
+
 ## 2.0.2 (24/12/2026)
 
 Primeira versão pública. As anteriores foram de uso próprio.
