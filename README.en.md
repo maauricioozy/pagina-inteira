@@ -138,6 +138,10 @@ What it doesn't do:
 - A click while the page is still blank has to be repeated once it shows up. That is a Chrome rule.
 - With little free memory, it hands over what fit and says so. If far too little is left, Chrome drops the capture, and the page goes back to normal. A 90,000-pixel page needs about 330 MB with Windows at 100% and 820 MB at 200%.
 
+Known defect, being fixed:
+
+- The bar fixed at the top can be missing from the image, with no notice. It happened in some of the captures of one of the sites tested. There, **Capturar sem rolar** (capture without scrolling) brought the bar in all 8 attempts.
+
 What was not tested:
 
 - Gmail, Notion and WhatsApp Web with an account open. What was tested: pages of our own with the same structure, and public sites without signing in.

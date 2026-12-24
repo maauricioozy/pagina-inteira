@@ -136,6 +136,10 @@ O que ela não faz:
 - Clique com a página ainda em branco precisa ser repetido quando ela aparecer. É regra do Chrome.
 - Com pouca memória livre, ela entrega o que coube e avisa. Se faltar muita, o Chrome derruba a captura, e a página volta ao normal. Uma página de 90 mil pixels pede perto de 330 MB com o Windows em 100% e de 820 MB em 200%.
 
+Defeito conhecido, em conserto:
+
+- A barra fixa do alto pode faltar na imagem, sem aviso. Aconteceu em parte das capturas de um dos sites testados. Nele, **Capturar sem rolar** trouxe a barra nas 8 tentativas.
+
 O que não foi testado:
 
 - Gmail, Notion e WhatsApp Web com conta aberta. Foram testadas páginas próprias com a mesma estrutura e sites públicos sem login.
