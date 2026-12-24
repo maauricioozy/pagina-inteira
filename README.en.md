@@ -44,7 +44,7 @@ In dashboards, chats and internal systems, the window stays still and only the m
 
 ### Shows progress and lets you stop
 
-The small window tells you how far it has got. **Parar aqui** (stop here) hands over what was captured so far, and **Cancelar** (cancel) puts the page back as it was. You can also switch tabs: the capture goes on.
+The small window tells you how far it has got. **Parar aqui** (stop here) hands over what was captured so far, and **Cancelar** (cancel) puts the page back as it was. Once the percentage shows up, you can also switch tabs: the capture goes on.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/telas/janelinha-escuro.png">

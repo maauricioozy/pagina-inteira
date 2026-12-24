@@ -44,7 +44,7 @@ Em painel, conversa e sistema da empresa, a janela fica parada e só o meio rola
 
 ### Mostra o andamento e deixa parar
 
-A janelinha diz quanto falta. **Parar aqui** entrega o que já foi capturado, e **Cancelar** devolve a página ao que era. Você também pode trocar de aba: a captura continua.
+A janelinha diz quanto falta. **Parar aqui** entrega o que já foi capturado, e **Cancelar** devolve a página ao que era. Com a porcentagem na tela, você também pode trocar de aba: a captura continua.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/telas/janelinha-escuro.png">
