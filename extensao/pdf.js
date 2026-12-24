@@ -2,7 +2,7 @@
 //
 // O corte de cada folha procura uma faixa vazia perto do pé: entre dois blocos, entre dois parágrafos,
 // entre duas linhas. Figura que não cabe no resto da folha passa inteira para a próxima. As imagens
-// entram sem perda (PNG) e só viram JPEG quando são fotos, em que o PNG ficaria muitas vezes maior.
+// entram sem perda e só viram JPEG quando são fotos, que sem perda ficariam muitas vezes maiores.
 
 import { SemMemoria } from './motores.js';
 import { telaNova } from './costura.js';
@@ -24,7 +24,7 @@ export async function montarPdf(captura, aoProgresso = () => {}) {
       const limite = Math.min(altura, y + porFolha);
       const corte = limite < altura ? await melhorCorte(fonte, y, limite, porFolha, dpr) : limite;
       const tela = await fonte.recorte(y, corte - y);
-      folhas.push({ ...(await comprimir(tela.canvas)), l: largura * escala, a: (corte - y) * escala });
+      folhas.push({ ...(await comprimir(tela)), l: largura * escala, a: (corte - y) * escala });
       tela.canvas.width = tela.canvas.height = 0;
       y = corte;
       aoProgresso(folhas.length, Math.max(previstas, folhas.length + (y < altura ? 1 : 0)));
@@ -45,9 +45,8 @@ class Fonte {
     this.altura = y;
   }
 
-  /** `leitura` deixa os pixels à mão para medir. Sem isso o Chrome grava o PNG do jeito que o PDF aceita. */
-  async recorte(y, h, leitura = false) {
-    const c = telaNova(this.largura, h, '#fff', leitura);
+  async recorte(y, h) {
+    const c = telaNova(this.largura, h, '#fff');
     if (!c) throw new SemMemoria();
     for (const p of this.partes) {
       const de = Math.max(y, p.de), ate = Math.min(y + h, p.de + p.altura);
@@ -73,7 +72,7 @@ async function melhorCorte(fonte, y, limite, porFolha, dpr) {
   const zona = Math.min(limite - y - 1, Math.floor(porFolha * PROCURA));
   const perto = Math.round(3 * dpr), folga = Math.round(30 * dpr);
   const de = Math.max(0, limite - zona - folga), h = Math.min(fonte.altura, limite + folga) - de;
-  const w = fonte.largura, c = await fonte.recorte(de, h, true);
+  const w = fonte.largura, c = await fonte.recorte(de, h);
   const { data } = c.getImageData(0, 0, w, h);
   c.canvas.width = c.canvas.height = 0;
   const ocupa = new Float64Array(h), cores = new Uint16Array(4096);
@@ -98,22 +97,36 @@ async function melhorCorte(fonte, y, limite, porFolha, dpr) {
   return melhor;
 }
 
-async function comprimir(canvas) {
-  const [png, jpeg] = await Promise.all([canvas.convertToBlob({ type: 'image/png' }), canvas.convertToBlob({ type: 'image/jpeg', quality: 0.92 })]);
-  const lido = png.size < Math.max(300e3, jpeg.size * 4) ? lerPng(new Uint8Array(await png.arrayBuffer())) : null;
-  return { largura: canvas.width, altura: canvas.height, ...(lido || { dados: [new Uint8Array(await jpeg.arrayBuffer())], filtro: '/Filter /DCTDecode' }) };
+async function comprimir(c) {
+  const { width: largura, height: altura } = c.canvas, exata = await semPerda(c);
+  const jpeg = exata.length > 300e3 && await c.canvas.convertToBlob({ type: 'image/jpeg', quality: 0.92 });
+  if (jpeg && exata.length > jpeg.size * 4) return { largura, altura, dados: [new Uint8Array(await jpeg.arrayBuffer())], filtro: '/Filter /DCTDecode' };
+  return { largura, altura, dados: [exata], filtro: `/Filter /FlateDecode /DecodeParms << /Predictor 15 /Colors 3 /BitsPerComponent 8 /Columns ${largura} >>` };
 }
 
-/** O miolo do PNG já vem comprimido do jeito que o PDF entende: é só mudar de caixa, sem recomprimir. */
-function lerPng(b) {
-  const v = new DataView(b.buffer), dados = [];
-  if (b[24] !== 8 || b[25] !== 2 || b[28] !== 0) return null; // só RGB de 8 bits, sem entrelaçar
-  for (let p = 8; p < b.length;) {
-    const n = v.getUint32(p), tipo = String.fromCharCode(...b.subarray(p + 4, p + 8));
-    if (tipo === 'IDAT') dados.push(b.subarray(p + 8, p + 8 + n));
-    p += 12 + n;
+/**
+ * De cada ponto fica só a diferença para o da esquerda, quase sempre zero, e o resto se compacta. O PNG do Chrome
+ * não serve aqui: sem placa de vídeo ele traz a transparência junto, que o PDF não aceita. Vai aos poucos, para
+ * a folha de uma captura muito larga não ocupar a memória três vezes.
+ */
+async function semPerda(c) {
+  const { width: w, height: h } = c.canvas, { readable, writable } = new CompressionStream('deflate');
+  const pronto = new Response(readable).arrayBuffer(), entrada = writable.getWriter();
+  for (let y = 0; y < h; y += 256) {
+    const { data } = c.getImageData(0, y, w, Math.min(256, h - y)), linhas = new Uint8Array(data.length * 3 / 4 + data.length / w / 4);
+    for (let i = 0, p = 0; i < data.length;) {
+      linhas[p++] = 1; // "esta linha guarda diferenças para a esquerda"
+      for (let r = 0, g = 0, b = 0, fim = i + w * 4; i < fim; i += 4) {
+        linhas[p++] = data[i] - r;
+        linhas[p++] = data[i + 1] - g;
+        linhas[p++] = data[i + 2] - b;
+        [r, g, b] = [data[i], data[i + 1], data[i + 2]];
+      }
+    }
+    await entrada.write(linhas);
   }
-  return { dados, filtro: `/Filter /FlateDecode /DecodeParms << /Predictor 15 /Colors 3 /BitsPerComponent 8 /Columns ${v.getUint32(16)} >>` };
+  await entrada.close();
+  return new Uint8Array(await pronto);
 }
 
 // ---------- o arquivo ----------

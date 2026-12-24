@@ -10,8 +10,8 @@ const AREA_PARTE = 40e6;      // em pixels: cada parte ocupa no máximo 160 MB e
  * Uma tela opaca, já pintada de `cor`. Quando falta memória, o Chrome entrega uma tela surda: ela aceita os
  * desenhos, não guarda nada e não avisa. Como na tela opaca todo ponto é opaco, basta ler um de volta.
  */
-export function telaNova(largura, altura, cor, leitura) {
-  const c = new OffscreenCanvas(largura, altura).getContext('2d', { alpha: false, willReadFrequently: leitura });
+export function telaNova(largura, altura, cor) {
+  const c = new OffscreenCanvas(largura, altura).getContext('2d', { alpha: false, willReadFrequently: true });
   if (!c) return null;
   c.fillStyle = cor;
   c.fillRect(0, 0, largura, altura);
@@ -40,7 +40,7 @@ export class Costura {
   /** Se faltar memória, a parte anterior, que já está completa, vira arquivo antes da hora e devolve a dela. */
   async #nova(altura, k) {
     for (let vez = 0; vez < 5; vez++) {
-      const c = telaNova(this.#largura, altura, this.#fundo, true);
+      const c = telaNova(this.#largura, altura, this.#fundo);
       if (c) return c;
       await this.concluirAte(k * this.#altura);
       await Promise.all(this.#gravando);

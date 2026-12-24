@@ -204,6 +204,26 @@ test('recarregar a página no meio avisa em vez de entregar imagem quebrada', as
   assert.equal(nav.viewers().length, 0);
 });
 
+test('recarregar com uma foto no ar: a foto nunca chega, e o aviso sai na hora', async () => {
+  const pagina = await nav.pagina(`${srv.base}/longa`);
+  // O Chrome esquece o pedido de foto da página que saiu do ar. Nem sempre dá para acertar esse instante de fora.
+  await nav.sw.evaluate(() => {
+    const pedir = chrome.debugger.sendCommand;
+    let fotos = 0;
+    chrome.debugger.sendCommand = (alvo, metodo, ...resto) => {
+      if (metodo !== 'Page.captureScreenshot' || ++fotos < 4) return pedir.call(chrome.debugger, alvo, metodo, ...resto);
+      chrome.debugger.sendCommand = pedir;
+      chrome.tabs.reload(alvo.tabId);
+      return new Promise(() => {});
+    };
+  });
+  await nav.clicarIcone(pagina);
+  const t0 = Date.now(), { erro } = await nav.esperarResultado({ limite: 25000 });
+  assert.match(erro, /recarregada/i);
+  assert.ok(Date.now() - t0 < 8000, `o aviso levou ${Date.now() - t0} ms`);
+  assert.equal(nav.viewers().length, 0);
+});
+
 test('fechar a aba no meio não deixa nada pendurado', async () => {
   const { pagina } = await comecar();
   await pagina.close();

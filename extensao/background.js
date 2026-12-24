@@ -3,13 +3,13 @@
 import { capturar } from './captura.js';
 import { guardar, limpar } from './banco.js';
 
-const trabalhos = new Map();    // aba -> { controle, estado }
+const trabalhos = new Map();    // aba -> { controle, estado, fim }
 const recados = new Map();      // aba -> erro que a pessoa ainda não viu
 const janelinhas = new Map();   // aba -> porta da janelinha aberta
 let vez = Promise.resolve();    // fila: uma captura de cada vez
 
 chrome.runtime.onConnect.addListener((porta) => {
-  if (porta.name !== 'janelinha') return; // a porta "pagina" existe só para a página notar se a extensão cair
+  if (porta.name !== 'janelinha') return; // a porta "pagina" só avisa, a cada lado, que o outro saiu do ar
   let tabId = null;
   porta.onMessage.addListener((m) => {
     if (m.tipo === 'abrir') {
@@ -36,6 +36,8 @@ async function refazer({ tabId, semRolar }) {
   // O acesso dado pelo clique vale enquanto a aba não muda de endereço.
   await chrome.scripting.executeScript({ target: { tabId }, func: () => 0 });
   const aba = await chrome.tabs.update(tabId, { active: true });
+  // A imagem já aparece na tela de resultado enquanto a captura dela ainda apaga as antigas. Em disco lento, isso demora.
+  await trabalhos.get(tabId)?.fim;
   comecar(tabId, semRolar);
   chrome.action.openPopup({ windowId: aba.windowId }).catch(() => {});
 }
@@ -84,7 +86,7 @@ function comecar(tabId, semRolar = false) {
   trabalhos.set(tabId, trabalho);
   esquecer(tabId);
   contar(tabId, trabalho.estado);
-  vez = vez.then(() => fazer(tabId, trabalho.controle, semRolar)).catch((e) => console.error(e));
+  vez = trabalho.fim = vez.then(() => fazer(tabId, trabalho.controle, semRolar)).catch((e) => console.error(e));
 }
 
 async function fazer(tabId, controle, semRolar) {

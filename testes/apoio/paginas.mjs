@@ -27,15 +27,23 @@ const marca = (cor) => `<i class="marca" style="background:#${COR[cor]}"></i>`;
 const TOPO_FIXO = `.topo{position:fixed;left:0;right:0;top:0;height:60px;background:#0f1720;color:#fff;padding:16px 80px;z-index:9}`;
 const CAB = `<header class="topo">Cabeçalho fixo${marca('topo')}</header>`;
 
-/** Lista que cria e apaga linhas conforme a rolagem. `atraso`: tempo com o esqueleto antes do conteúdo. */
-const virtual = (lista, topo, altura, rola, n, h, atraso) => `const L=${lista},vivas=new Map();
-  function linha(i){const s=document.createElement('section');s.className='bloco'+(${atraso}?' espera':'');s.style.cssText='height:${h}px;transform:translateY('+(i-1)*${h}+'px)';
-    const cheia=()=>{s.classList.remove('espera');s.innerHTML='<img class="regua" src="/regua/'+i+'-${h}.png" style="height:${h}px"><div class="texto"><h2>Linha '+i+'</h2></div>'};
+/**
+ * Lista de `n` linhas que só mantém na página as que estão à vista, e mais `folga` de cada lado. Cada linha passa
+ * `demora` milissegundos cinza antes de o conteúdo chegar. No endereço: ?demora=250, ?demora=90-400 (varia de uma
+ * linha para a outra), ?folga=3, ?aviso=Carregando (o que a linha cinza mostra) e ?troca (a linha pronta é outro elemento,
+ * que entra no lugar da cinza).
+ */
+const virtual = (lista, topo, altura, rola, n, h, q, padrao = '0') => {
+  const [de, ate = de] = (q.get('demora') || padrao).split('-').map(Number), atraso = `(${de}+i*137%${ate - de + 1})`, folga = Number(q.get('folga') || 0);
+  return `const L=${lista},vivas=new Map();
+  function linha(i){let s=document.createElement('section');s.className='bloco'+(${atraso}?' espera':'');s.style.cssText='height:${h}px;transform:translateY('+(i-1)*${h}+'px)';s.innerHTML='${q.get('aviso') || ''}';
+    const cheia=()=>{${q.has('troca') ? "if(s.isConnected){const c=s.cloneNode();vivas.set(i,c);s.replaceWith(c);s=c}" : ''}s.classList.remove('espera');s.innerHTML='<img class="regua" src="/regua/'+i+'-${h}.png" style="height:${h}px"><div class="texto"><h2>Linha '+i+'</h2></div>'};
     ${atraso}?setTimeout(cheia,${atraso}):cheia();return s}
-  function desenhar(){const de=Math.max(1,Math.floor((${topo})/${h})),ate=Math.min(${n},Math.ceil((${topo}+${altura})/${h})+1);
+  function desenhar(){const de=Math.max(1,Math.floor((${topo})/${h})-${folga}),ate=Math.min(${n},Math.ceil((${topo}+${altura})/${h})+1+${folga});
     for(const [i,s] of vivas)if(i<de||i>ate){s.remove();vivas.delete(i)}
     for(let i=de;i<=ate;i++)if(!vivas.has(i)){const s=linha(i);vivas.set(i,s);L.append(s)}}
   let marcado=false;${rola}.addEventListener('scroll',()=>{if(!marcado){marcado=true;requestAnimationFrame(()=>{marcado=false;desenhar()})}});desenhar();`;
+};
 
 /** Leitor de quadrinhos. `espera`: quanto tempo ele passa vazio quando a janela muda de tamanho e ele se refaz. */
 const leitor = (espera) => doc('Leitor de quadrinhos', `html,body{height:100%;overflow:hidden}#leitor{height:100vh}.area{height:100%;overflow:auto;position:relative}
@@ -343,17 +351,18 @@ export const PAGINAS = {
   'lista-virtual': {
     sobre: 'lista que só desenha as linhas que estão na tela (como as redes sociais)',
     blocos: faixa(30, 300), antes: 60, marcas: { topo: 1 },
-    corpo: () => doc('Lista virtual', `body{padding-top:60px}${TOPO_FIXO}#lista{position:relative;height:9000px}#lista .bloco{position:absolute;left:0;right:0}`,
-      CAB + '<div id="lista"></div>', virtual("document.getElementById('lista')", 'scrollY-60', 'innerHeight', 'window', 30, 300, 0))
+    corpo: (u) => doc('Lista virtual', `body{padding-top:60px}${TOPO_FIXO}#lista{position:relative;height:9000px}#lista .bloco{position:absolute;left:0;right:0}.espera{background:#ddd!important}`,
+      CAB + '<div id="lista"></div>', virtual("document.getElementById('lista')", 'scrollY-60', 'innerHeight', 'window', 30, 300, u.searchParams))
   },
 
+  // ?area=596 fixa a altura da área que rola.
   'tabela-virtual': {
     sobre: 'tabela que rola por dentro e troca o esqueleto cinza pelo conteúdo com atraso',
     blocos: faixa(30, 300), antes: 60, marcas: { topo: 1 },
-    corpo: () => doc('Tabela virtual', `html,body{height:100%;overflow:hidden}.topo2{height:60px;background:#0f1720;color:#fff;padding:16px 80px;position:relative}
-      #area{height:calc(100vh - 60px);overflow:auto;position:relative}#lista{position:relative;height:9000px}#lista .bloco{position:absolute;left:0;right:0}.espera{background:#ddd!important}`,
+    corpo: (u) => doc('Tabela virtual', `html,body{height:100%;overflow:hidden}.topo2{height:60px;background:#0f1720;color:#fff;padding:16px 80px;position:relative}
+      #area{height:${u.searchParams.has('area') ? u.searchParams.get('area') + 'px' : 'calc(100vh - 60px)'};overflow:auto;position:relative}#lista{position:relative;height:9000px}#lista .bloco{position:absolute;left:0;right:0}.espera{background:#ddd!important}`,
       `<div class="topo2">Tabela${marca('topo')}</div><div id="area"><div id="lista"></div></div>`,
-      `const area=document.getElementById('area');` + virtual("document.getElementById('lista')", 'area.scrollTop', 'area.clientHeight', 'area', 30, 300, 180))
+      `const area=document.getElementById('area');` + virtual("document.getElementById('lista')", 'area.scrollTop', 'area.clientHeight', 'area', 30, 300, u.searchParams, '180'))
   },
 
   revela: {

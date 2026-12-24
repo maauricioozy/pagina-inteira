@@ -21,7 +21,19 @@ const AVISO_VISIVEL = {
 
 /** Conversa com o que foi injetado na página. Toda pergunta tem prazo para resposta. */
 class Pagina {
-  constructor(tabId) { this.tabId = tabId; }
+  saiu = new Promise(() => {}); // só responde, com erro, se a página sair do ar
+
+  constructor(tabId) {
+    this.tabId = tabId;
+    chrome.runtime.onConnect.addListener(this.#aoLigar);
+  }
+
+  /** A linha que `preparar` abre com a extensão cai assim que a página recarrega, e também quando ela só volta ao normal. */
+  #aoLigar = (porta) => {
+    if (porta.name !== 'pagina' || porta.sender.tab?.id !== this.tabId) return;
+    this.saiu = new Promise((_, erro) => porta.onDisconnect.addListener(() => { this.pedir('olhar').catch(erro); }));
+    this.saiu.catch(() => {});
+  };
 
   static async abrir(tabId) {
     const limite = (p) => comLimite(p, 7000, 'A página não respondeu. Veja se ela está travada ou com alguma janela de aviso aberta e tente de novo.');
@@ -42,6 +54,7 @@ class Pagina {
   }
 
   async fechar() {
+    chrome.runtime.onConnect.removeListener(this.#aoLigar);
     await this.pedir('restaurar').catch(() => {});
     await chrome.scripting.removeCSS({ target: { tabId: this.tabId, allFrames: true }, files: ['pagina.css'], origin: 'USER' }).catch(() => {});
   }
@@ -281,6 +294,11 @@ class Captura {
     if (j.pinca > 1.01) await this.motor.comando('Emulation.setPageScaleFactor', { pageScaleFactor: 1 }).catch(() => {});
   }
 
+  /** Se a página recarrega com um pedido de foto no ar, a resposta nunca chega e o Chrome não avisa. */
+  seSair(pedido) { return Promise.race([pedido, this.pagina.saiu]); }
+
+  foto() { return this.seSair(this.motor.foto()); }
+
   // ---------- a volta completa pela página ----------
 
   async fotografarTudo() {
@@ -513,7 +531,7 @@ class Captura {
    * seguidas concordam na emenda, voltar para refazer não adianta.
    */
   async mexeSozinha(foto, { rx, ry, rw }, emenda, h) {
-    const outra = await (await this.motor.foto()).imagem, p = Math.min(emenda, h - FOLGA);
+    const outra = await (await this.foto()).imagem, p = Math.min(emenda, h - FOLGA);
     const { linha, certa } = escolherEmenda(diferencas(foto, rx, ry, outra, rx, ry, rw, h), p, FOLGA);
     outra.close();
     return !certa || linha !== p;
@@ -587,7 +605,7 @@ class Captura {
       // Site com imagem que nunca chega, ou que nunca para de se mexer, vai gastando a paciência.
       const paciencia = [5000, 2000, 1000][Math.min(this.desistencias, 2)];
       const cansou = this.agitada > 4000;
-      const chegando = (c.faltam && passou < paciencia) || (c.prometidas && passou < Math.min(1500, paciencia * 0.75)) || (c.letras && passou < 2500) || (rede.length && passou < 2500);
+      const chegando = (c.faltam && passou < paciencia) || (c.prometidas && passou < Math.min(1500, paciencia * 0.75)) || (c.letras && passou < 2500) || (c.porEncher && passou < 5000) || (rede.length && passou < 2500);
       const assentando = (refez > 1 && c.sossego < 90 && passou < (cansou ? 500 : 3200)) || (c.surgindo && passou < 4000);
       // Onde a rolagem costuma fazer entrar conteúdo, a página ganha um tempo para reagir antes da foto.
       const reagir = (c.entrou ? calma : this.porTela > 0 ? this.tardou * 1.3 + 40 : costumaEntrar ? 50 : 0) - c.desdeRolou;
@@ -611,13 +629,13 @@ class Captura {
       }
 
       const b = performance.now();
-      const { imagem } = await motor.foto();
+      const { imagem } = await this.foto();
       t.foto = Math.round((t.foto || 0) + performance.now() - b);
       this.telas++;
       if (c.desenha) await dormir(150);
       // Página que reage à rolagem: dá tempo de a reação aparecer. Se ela já teve esse tempo, basta um instante.
       else if (this.atencao > 0) await dormir(c.desdeRolou >= 50 && c.sossego > 90 ? 12 : 45);
-      const d = await pagina.pedir('depois'), foto = await imagem;
+      const d = await pagina.pedir('depois', true), foto = await imagem;
       anotar(d);
       if (d.cancelar) this.controle.cancelado = true;
 
@@ -746,7 +764,7 @@ class Captura {
   /** Obriga a página a desenhar um quadro, que é quando ela percebe que rolou. */
   async quadro() {
     if (this.motor.nome === 'depurador') {
-      await this.motor.comando('Page.captureScreenshot', { format: 'jpeg', quality: 1, clip: { x: 0, y: 0, width: 8, height: 8, scale: 1 } });
+      await this.seSair(this.motor.comando('Page.captureScreenshot', { format: 'jpeg', quality: 1, clip: { x: 0, y: 0, width: 8, height: 8, scale: 1 } }));
     } else await dormir(60);
   }
 

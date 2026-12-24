@@ -56,6 +56,8 @@ export async function abrir({ escala = 1, largura = 1280, altura = 900, visivel 
       espera.delete(m.id);
       m.error ? p.erro(new Error(m.error.message)) : p.ok(m.result);
     });
+    // Se a janelinha fecha com a pergunta no ar, a resposta nunca vem.
+    cdp.on('Target.detachedFromTarget', (e) => { if (e.sessionId === sessionId) for (const p of espera.values()) p.erro(new Error('a janelinha fechou')); });
     const send = (method, params = {}) => new Promise((ok, erro) => {
       espera.set(++n, { ok, erro });
       cdp.send('Target.sendMessageToTarget', { sessionId, message: JSON.stringify({ id: n, method, params }) }).catch(erro);
@@ -139,7 +141,15 @@ export async function abrir({ escala = 1, largura = 1280, altura = 900, visivel 
         }
         await dormir(40);
       }
-      return { erro: 'tempo esgotado' };
+      return { erro: `tempo esgotado (${await nav.situacao()})` };
+    },
+
+    /** O que a extensão está mostrando agora: a janelinha, se estiver aberta, e o selo do ícone em cada aba. */
+    async situacao() {
+      const janelinha = await (await nav.popup().catch(() => null))?.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').trim()).catch((e) => e.message);
+      const selos = await sw.evaluate(async () => Promise.all((await chrome.tabs.query({})).map(async ({ id, active, status }) =>
+        `${active ? 'à frente' : 'atrás'}, ${status}, selo "${await chrome.action.getBadgeText({ tabId: id })}", ${await chrome.action.getTitle({ tabId: id })}`))).catch((e) => [e.message]);
+      return `janelinha: ${janelinha ?? 'fechada'}; abas: ${selos.join(' | ')}`;
     },
 
     /** Espera a captura estar andando (n fotos já tiradas), sem depender da velocidade da máquina. */

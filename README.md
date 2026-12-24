@@ -205,7 +205,7 @@ npm run preparar
 npm test
 ```
 
-São 171 testes. Cada página de teste tem uma régua colorida que guarda o número de cada linha, e o teste lê a imagem capturada para achar linha que faltou, repetiu ou saiu borrada. `npm run paginas` abre essas páginas em `http://127.0.0.1:8123`, para repetir qualquer caso à mão.
+São 178 testes. Cada página de teste tem uma régua colorida que guarda o número de cada linha, e o teste lê a imagem capturada para achar linha que faltou, repetiu ou saiu borrada. `npm run paginas` abre essas páginas em `http://127.0.0.1:8123`, para repetir qualquer caso à mão.
 
 Quer melhorar alguma coisa? Comece pelo [CONTRIBUTING.md](.github/CONTRIBUTING.md). Achou uma falha de segurança? Veja o [SECURITY.md](.github/SECURITY.md).
 

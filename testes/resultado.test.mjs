@@ -77,21 +77,18 @@ test('copiar: a imagem inteira vai para a área de transferência', async () => 
   assert.deepEqual(await colar(pagina), await viewer.evaluate(() => { const i = document.querySelector('#partes img'); return [i.naturalWidth, i.naturalHeight]; }));
 });
 
-test('PDF: folhas A4 com todas as linhas, sem borrar e sem cortar letra ou figura', async () => {
-  const { viewer, pagina } = await resultado('comum');
-  assert.match(await clicar(viewer, '#pdf'), /PDF salvo em Downloads/);
-  const arquivo = salvos().find((n) => n.endsWith('.pdf'));
-  assert.match(arquivo, new RegExp(`^127\\.0\\.0\\.1_${DATA}\\.pdf$`));
-  const { folhas, titulo } = lerPdf(readFileSync(path.join(pasta, 'Página Inteira', arquivo)));
+/** O PDF da página "comum": todas as linhas em folhas A4, sem borrar e sem cortar letra ou figura. */
+function conferirPdf(arquivo, endereco) {
+  const { folhas, titulo } = lerPdf(readFileSync(arquivo));
   assert.equal(titulo, 'Página longa comum');
   assert.equal(folhas.reduce((s, f) => s + f.altura, 0), 8460);
   const codigo = [], listra = [];
   folhas.forEach((f, i) => {
     assert.deepEqual(f.papel, [595.28, 841.89]);
     assert.equal(f.filtro, 'FlateDecode', 'página de texto precisa entrar sem perda');
-    assert.equal(f.textos[0], pagina.url());
+    assert.equal(f.textos[0], endereco);
     assert.match(f.textos[1], new RegExp(`^\\d\\d/\\d\\d/\\d{4}   ${i + 1} de ${folhas.length}$`));
-    assert.equal(f.link, pagina.url());
+    assert.equal(f.link, endereco);
     const rgb = pixels(f), ponto = (x, y) => [...rgb.subarray((y * f.largura + x) * 3, (y * f.largura + x) * 3 + 3)];
     for (let y = 0; y < f.altura; y++) { codigo.push(...ponto(20, y), 255); listra.push(...ponto(44, y), 255); }
     if (i === folhas.length - 1) return;
@@ -100,6 +97,32 @@ test('PDF: folhas A4 com todas as linhas, sem borrar e sem cortar letra ou figur
   });
   assert.deepEqual(analisarRegua(Buffer.from(codigo), PAGINAS.comum.blocos).defeitos, []);
   assert.equal(medirBorrao(Buffer.from(listra), Buffer.from(codigo)), 0);
+}
+
+test('PDF: folhas A4 com todas as linhas, sem borrar e sem cortar letra ou figura', async () => {
+  const { viewer, pagina } = await resultado('comum');
+  assert.match(await clicar(viewer, '#pdf'), /PDF salvo em Downloads/);
+  const arquivo = salvos().find((n) => n.endsWith('.pdf'));
+  assert.match(arquivo, new RegExp(`^127\\.0\\.0\\.1_${DATA}\\.pdf$`));
+  conferirPdf(path.join(pasta, 'Página Inteira', arquivo), pagina.url());
+});
+
+test('PDF em computador sem placa de vídeo: o texto também entra sem perda', async () => {
+  const baixados = mkdtempSync(path.join(tmpdir(), 'pagina-inteira-sem-placa-'));
+  const outro = await abrir({ baixados, argumentos: ['--disable-gpu'] });
+  try {
+    await outro.baixarDeVerdade();
+    const pagina = await outro.pagina(`${srv.base}/comum`);
+    const { viewer, erro } = await outro.capturar(pagina);
+    assert.ok(viewer, erro);
+    await viewer.bringToFront();
+    assert.match(await clicar(viewer, '#pdf'), /PDF salvo em Downloads/);
+    const [arquivo] = readdirSync(path.join(baixados, 'Página Inteira'));
+    conferirPdf(path.join(baixados, 'Página Inteira', arquivo), pagina.url());
+  } finally {
+    await outro.fechar();
+    rmSync(baixados, { recursive: true, force: true });
+  }
 });
 
 test('PDF de fotos usa JPEG para não ficar gigante', async () => {
@@ -138,6 +161,27 @@ test('capturar sem rolar refaz a mesma página; com a página fechada, explica',
   await pagina.close();
   await viewer.bringToFront();
   assert.match(await clicar(viewer, '#direto'), /foi fechada ou mudou de endereço/);
+});
+
+test('capturar sem rolar assim que a imagem aparece, em disco lento: o pedido não se perde', async () => {
+  // A captura grava a imagem e depois apaga as antigas. Aqui essa segunda parte demora, e a imagem já está na tela.
+  await nav.sw.evaluate(() => {
+    const abrir = IDBFactory.prototype.open;
+    let vezes = 0;
+    IDBFactory.prototype.open = function (...a) {
+      const banco = abrir.apply(this, a), lento = {};
+      if (++vezes < 2) return banco;
+      IDBFactory.prototype.open = abrir;
+      banco.onsuccess = () => setTimeout(() => { lento.result = banco.result; lento.onsuccess(); }, 1500);
+      return lento;
+    };
+  });
+  const { viewer } = await resultado('comum');
+  const ignorar = nav.viewers();
+  await viewer.click('#direto');
+  const { viewer: nova, erro } = await nav.esperarResultado({ ignorar, limite: 20000 });
+  assert.ok(nova, erro);
+  assert.equal(JSON.parse(await nova.getAttribute('#info', 'title')).modo, 'semRolar');
 });
 
 test('download que não acontece não é dado como salvo', async () => {

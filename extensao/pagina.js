@@ -42,6 +42,7 @@
   let vistoAte = 0, mudancas = [];          // até que linha a imagem já foi aceita, e o que mudou desde a última conferida
   let correu = false, saltou = false;       // foi à frente e voltou: o site pode ter refeito o que já estava na imagem
   let trocas = new Map(), recicla = false;  // onde o site cria e apaga elementos: lista que só mantém o que está à vista
+  let linhas = new Map();                   // as que uma dessas listas acabou de criar, e desde quando
   let saido = new WeakMap();                // quanto conteúdo o site já tirou de cada lugar
   let maximo = 0, cresce = false;           // até onde dava para rolar, e se a página cresce aos lotes (portal, rede social)
   let acima = false;                        // entrou conteúdo acima do começo da imagem: conversa que busca mensagens antigas
@@ -810,12 +811,121 @@
   };
 
   /** Tirou de um lado e pôs do outro, no mesmo lugar, em paradas diferentes: é lista que recicla as linhas. */
-  function contarTrocas(onde, novos, tirados) {
+  function contarTrocas(onde, { novos, criados, tirados }, agora) {
     let t = trocas.get(onde);
-    if (!t) trocas.set(onde, t = { novos: 0, paradas: new Set() });
+    if (!t) trocas.set(onde, t = { novos: 0, paradas: new Set(), recicla: false, tipos: new Map(), cruas: new Set(), presa: new Set() });
     t.novos += novos;
-    if (tirados) t.paradas.add(paradas);
-    recicla = t.novos > 3 && t.paradas.size > 1;
+    if (tirados.length) t.paradas.add(paradas);
+    const entraram = criados.filter((n) => n.isConnected), sairam = tirados.filter((n) => !n.isConnected);
+    anotarLinhas(t, entraram, agora);
+    const lugares = new Map(sairam.length ? entraram.slice(0, 200).map((n) => [lugarDe(n), n]) : []);
+    for (const n of sairam) {
+      const l = linhas.get(n), nova = l && lugares.get(l.lugar), outra = linhas.get(nova), diferente = outra && retrato(nova) !== retrato(n);
+      if (outra && temConteudo(nova) && (l.mudou || diferente)) {
+        // Entrou outra no lugar dela: é a mesma linha e, se veio diferente, é porque o conteúdo chegou.
+        Object.assign(outra, l);
+        if (diferente) encheu(nova, outra, agora);
+      } else if (l?.vista === paradas && !l.mudou && !entraram.length) {
+        l.tipo.espera = 0; // enfeite: apareceu e sumiu sem ninguém rolar
+      } else if (l ? l.foto === 'cedo' && !l.mudou : !t.recicla) {
+        t.cruas.add(l ? l.tipo : tipoNa(t, n));
+      }
+    }
+    if (t.novos > 3 && t.paradas.size > 1) recicla = t.recicla = true;
+  }
+
+  /*
+   * Muita lista dessas cria a linha crua, cinza ou com um "carregando", e só a preenche depois. A foto espera por ela,
+   * pelo tempo que as do mesmo tipo costumam levar. De cada linha se anota:
+   *   vista: a última parada em que estava à vista;        saiu: a última foto em que apareceu ainda crua;
+   *   mudou: quando encheu;                                lugar: onde fica na página;
+   *   foto: a foto dela, crua, foi aceita. Foi 'cedo' se ainda não se sabia que linhas desse tipo enchem.
+   */
+  function anotarLinhas(t, novas, agora, nasceram = true) {
+    for (const n of novas.slice(0, 200)) {
+      if (!linhas.get(n)?.mudou) linhas.set(n, { lista: t, tipo: tipoNa(t, n), nasceu: agora, nasceram, mudou: 0, vista: -1, saiu: -1, foto: '' });
+    }
+  }
+
+  function tipoNa(t, n) {
+    const vazia = !temConteudo(n), nome = tipoDe(n) + (vazia ? ' vazia' : '');
+    if (!t.tipos.has(nome)) t.tipos.set(nome, { vazia, viva: false, encheram: 0, demora: 0, espera: 1500, falhou: 0 });
+    return t.tipos.get(nome);
+  }
+
+  const lugarDe = (n, r = n.getBoundingClientRect()) => Math.round(r.top + posicao().y) + ' ' + Math.round(r.left);
+  /** A que nasce vazia e ganha conteúdo não deixa dúvida. A que já nasce com algo escrito, só se todas elas mudarem logo depois. */
+  const enche = (tipo) => !tipo.viva && (tipo.vazia ? tipo.demora > 0 : tipo.encheram > 3 && tipo.espera > 0);
+  const outraFoto = (n, l) => devendo.set(n, { linha: true, chegou: () => l.lista.recicla && (l.tipo.vazia || enche(l.tipo)) });
+
+  /** A linha mudou. Da primeira vez é o conteúdo chegando, e esse é o tempo que a lista leva para preencher as desse tipo. */
+  function encheu(n, l, agora) {
+    const { tipo } = l, idade = agora - l.nasceu;
+    if (l.mudou) {
+      // Já nasceu escrita, mudou, e continua mudando: é cotação, placar, relógio. Esperar por ela não adianta.
+      if (agora - l.mudou > 100 && !tipo.vazia) tipo.viva = true;
+      return;
+    }
+    l.mudou = agora;
+    if (idade > 8 && idade < 3000) {
+      tipo.encheram++;
+      tipo.demora = Math.max(idade, tipo.demora * 0.9);
+    }
+    if (l.foto) outraFoto(n, l);
+  }
+
+  function preencheu(n, agora) {
+    for (let i = 0; n && i < 12; i++, n = pai(n)) {
+      const l = linhas.get(n);
+      if (l && (l.mudou || temConteudo(n))) encheu(n, l, agora);
+    }
+  }
+
+  /** A captura recomeçou: a volta ao alto refez as linhas das listas, e sem ninguém olhando. O que se sabia delas ainda vale. */
+  function relerListas() {
+    linhas = new Map();
+    for (const [onde, t] of trocas) {
+      if (!onde.isConnected) trocas.delete(onde);
+      else if (t.recicla ||= t.paradas.size > 0) anotarLinhas(t, soElementos(onde.children), performance.now(), false);
+      t.cruas.clear();
+    }
+  }
+
+  /**
+   * Quantas linhas novas à vista a lista ainda vai preencher. Elas têm o tempo que as outras do mesmo tipo costumam levar.
+   * A crua tem até um segundo e meio, até a primeira vez que uma delas ficar como nasceu: aí há linha que é assim mesmo.
+   */
+  function porEncher() {
+    const agora = performance.now();
+    let quantas = 0;
+    for (const [n, l] of linhas) {
+      const { tipo, lista } = l, idade = agora - l.nasceu;
+      if (!n.isConnected || idade > 6000) {
+        linhas.delete(n);
+        continue;
+      }
+      const r = n.getBoundingClientRect();
+      l.lugar = lugarDe(n, r);
+      if (!naTela(r) || (l.vista !== paradas && !estaAVista(n, r))) continue;
+      l.vista = paradas;
+      // Lista que se refaz sem parar nunca fica pronta: depois de duas telas perdidas nisso, ninguém mais espera por ela.
+      if (!lista.recicla || lista.presa.size > 1 || tipo.viva || l.mudou || l.desistiu) continue;
+      const crua = tipo.vazia || enche(tipo), costuma = tipo.demora && tipo.demora * 1.3 + 40;
+      const prazo = crua ? Math.max(tipo.espera, costuma) : costuma;
+      if (idade < prazo) {
+        quantas++;
+        if (agora - rolou > 4500) lista.presa.add(paradas);
+      } else if (prazo) {
+        l.desistiu = true;
+        if (tipo.vazia) devendo.set(n, { linha: true, chegou: () => temConteudo(n) });
+        else if (tipo.falhou !== paradas) {
+          tipo.falhou = paradas;
+          tipo.demora *= 0.5;
+        }
+        if (crua && l.nasceram) tipo.espera = 0;
+      }
+    }
+    return quantas;
   }
 
   function anotarMutacoes(lista) {
@@ -827,6 +937,7 @@
       saido.set(m.target, (saido.get(m.target) || 0) + p);
     }
     let olhadas = 0, acrescentou = false;
+    const mexidos = new Map();    // onde entraram e saíram elementos → quais
     const reescritos = new Map(); // elemento → { atributo: voltou ao valor que tinha? }
     for (const m of lista) {
       const letras = m.type === 'characterData';
@@ -856,7 +967,14 @@
       for (const a of criados) novatos.add(a);
       // Jogou fora e criou de novo a mesma coisa? Para a imagem, nada mudou.
       const novos = saiu.size ? criados.filter((a) => !saiu.has(retrato(a))) : criados;
-      if (m.type === 'childList' && !recicla) contarTrocas(m.target, novos.length, soElementos(m.removedNodes).length);
+      if (m.type !== 'attributes') preencheu(n, agora);
+      if (m.type === 'childList') {
+        if (!mexidos.has(n)) mexidos.set(n, { novos: 0, criados: [], tirados: [] });
+        const t = mexidos.get(n);
+        t.novos += novos.length;
+        for (const a of criados) t.criados.push(a);
+        for (const a of soElementos(m.removedNodes)) t.tirados.push(a);
+      }
       acrescentou ||= !!novos[0]?.previousElementSibling;
       if (olhadas > 60 || n.closest('[data-pi-marca="oculto"],[data-pi-marca="casca"]')) continue;
       // Número que sobe sozinho até o valor final merece mais paciência do que um carrossel.
@@ -898,6 +1016,7 @@
       // Só saiu coisa: muda a tela se o que sobrou se moveu, e disso as âncoras dão conta.
       if (m.removedNodes.length && !novos.length && naTela(n.getBoundingClientRect())) mutacao = agora;
     }
+    for (const [onde, t] of mexidos) contarTrocas(onde, t, agora);
     const antes = maximo;
     if (acrescentou && marcarMaximo().max > antes + innerHeight * 0.5) {
       cresce = true;
@@ -913,13 +1032,19 @@
 
   /** Chegou o que não tinha chegado a tempo? A foto dele saiu em branco. */
   function cobrarDevendo() {
+    // Antes de se saber que a lista é assim, linhas foram cruas para a imagem e saíram da página: refaz desde o começo dela.
+    for (const [onde, t] of trocas) {
+      if (!t.recicla || !onde.isConnected || ![...t.cruas].some(enche)) continue;
+      t.cruas.clear();
+      mudancas.push({ a: onde, onde, conteudo: true, enchendo: true, avulsa: true, quando: performance.now() });
+    }
     for (const [n, d] of devendo) {
       if (n.isConnected && !d.chegou()) continue;
       devendo.delete(n);
       if (!n.isConnected) continue;
       d.aoChegar?.();
       const quadro = n.localName === 'iframe';
-      mudancas.push({ a: n, onde: quadro ? n : null, conteudo: true, enchendo: true, avulsa: !!d.imagem, quadro, quando: performance.now() });
+      mudancas.push({ a: n, onde: quadro ? n : null, conteudo: true, enchendo: true, avulsa: !!(d.imagem || d.linha), quadro, quando: performance.now() });
     }
   }
 
@@ -982,6 +1107,11 @@
     correu = false;
     antigos = recentes;
     trocados = new Set();
+    for (const [n, l] of linhas) {
+      if (l.saiu !== conferida) continue;
+      l.foto = enche(l.tipo) ? 'sabendo' : 'cedo';
+      if (l.mudou) outraFoto(n, l);
+    }
   }
 
   const perdidas = () => [...devendo].filter(([n, d]) => d.imagem && n.isConnected).length;
@@ -1128,7 +1258,7 @@
       }
       falta(f.img, f.n);
     }
-    return { faltam, prometidas, adiante, desenha, letras: document.fonts?.status === 'loading' };
+    return { faltam, prometidas, adiante, desenha, porEncher: porEncher(), letras: document.fonts?.status === 'loading' };
   }
 
   /** Leva as animações ao fim (as que têm fim) e congela as infinitas e os vídeos de fundo, para não aparecer a emenda. */
@@ -1257,10 +1387,10 @@
 
   function preparar({ semRolar = false } = {}) {
     ativa = precisaVarrer = true;
-    // A captura pode recomeçar do zero nesta mesma página: nada da tentativa anterior vale mais.
+    // A captura pode recomeçar do zero nesta mesma página: da tentativa anterior, só vale o que se aprendeu das listas.
     cancelar = correu = saltou = recicla = cresce = acima = false;
     vistoAte = quebradas = surgiram = andado = desvio = 0;
-    trocas = new Map();
+    relerListas();
     saido = new WeakMap();
     entrada = chegada = -1e9;
     antigos = null;
@@ -1389,8 +1519,9 @@
   }
 
   /** Depois da foto: a página ficou parada enquanto a câmera disparava? */
-  function depois() {
+  function depois(daFoto) {
     const falta = pendencias(), agora = performance.now();
+    if (daFoto) for (const l of linhas.values()) if (l.vista === paradas && (!l.mudou || l.mudou >= conferida)) l.saiu = conferida;
     congelarEfeitos();
     return { ...janela(), ...marcarMaximo(), ...falta, mexeu: quantoAndou(novas, andado) - andado, mudou: mutacao >= conferida || [...agitados].some(daParaSegurar), sossego: agora - mutacao, mexida: agora - mexeram, desdeChegada: agora - chegada };
   }
