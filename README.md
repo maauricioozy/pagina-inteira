@@ -44,7 +44,7 @@ Em painel, conversa e sistema da empresa, a janela fica parada e só o meio rola
 
 ### Mostra o andamento e deixa parar
 
-A janelinha diz quanto falta. **Parar aqui** entrega o que já foi capturado, e **Cancelar** devolve a página ao que era. Com a porcentagem na tela, você também pode trocar de aba: a captura continua.
+A janelinha diz quanto falta. **Parar aqui** entrega o que já foi capturado, e **Cancelar** devolve a página ao que era. Você também pode trocar de aba: a captura continua.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/telas/janelinha-escuro.png">
@@ -91,7 +91,7 @@ Você precisa do Chrome 141 ou mais novo, no Windows. Não precisa de conta nem 
 
 | Você quer | Faça assim |
 |---|---|
-| Capturar a página | Clique no ícone ou aperte `Alt+Shift+P` |
+| Capturar a página | Clique no ícone ou aperte `Alt+Shift+F` |
 | Continuar trabalhando enquanto ela captura | Troque de aba ou feche a janelinha |
 | Ficar só com o que já foi capturado | **Parar aqui** |
 | Desistir | **Cancelar**, ou `Esc` na página |
@@ -127,7 +127,7 @@ Quem prefere não dar essa permissão pode tirar `"debugger"` da lista em `exten
 
 O que ela não faz:
 
-- Em página interna do Chrome, na loja de extensões e em PDF aberto no navegador, salva só a parte que está na tela, e avisa.
+- Em página interna do Chrome, na loja de extensões e em PDF aberto no navegador, salva só a parte que está na tela, e avisa. Nesses casos, espere a imagem abrir antes de trocar de aba.
 - Quadro de outro site dentro da página, mapa e editor que desenham a própria tela saem como estão aparecendo.
 - Foto, vídeo ou desenho preso atrás da página inteira se repete a cada tela. O conteúdo sai completo.
 - O texto do PDF é imagem: não dá para selecionar nem pesquisar.
@@ -206,7 +206,7 @@ npm run preparar
 npm test
 ```
 
-São 183 testes. Cada página de teste tem uma régua colorida que guarda o número de cada linha, e o teste lê a imagem capturada para achar linha que faltou, repetiu ou saiu borrada. `npm run paginas` abre essas páginas em `http://127.0.0.1:8123`, para repetir qualquer caso à mão.
+São 193 testes. Cada página de teste tem uma régua colorida que guarda o número de cada linha, e o teste lê a imagem capturada para achar linha que faltou, repetiu ou saiu borrada. `npm run paginas` abre essas páginas em `http://127.0.0.1:8123`, para repetir qualquer caso à mão.
 
 Quer melhorar alguma coisa? Comece pelo [CONTRIBUTING.md](.github/CONTRIBUTING.md). Achou uma falha de segurança? Veja o [SECURITY.md](.github/SECURITY.md).
 

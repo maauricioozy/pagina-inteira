@@ -44,7 +44,7 @@ In dashboards, chats and internal systems, the window stays still and only the m
 
 ### Shows progress and lets you stop
 
-The small window tells you how far it has got. **Parar aqui** (stop here) hands over what was captured so far, and **Cancelar** (cancel) puts the page back as it was. Once the percentage shows up, you can also switch tabs: the capture goes on.
+The small window tells you how far it has got. **Parar aqui** (stop here) hands over what was captured so far, and **Cancelar** (cancel) puts the page back as it was. You can also switch tabs: the capture goes on.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/telas/janelinha-escuro.png">
@@ -92,7 +92,7 @@ You need Chrome 141 or newer, on Windows. No account or administrator password n
 
 | You want to | Do this |
 |---|---|
-| Capture the page | Click the icon or press `Alt+Shift+P` |
+| Capture the page | Click the icon or press `Alt+Shift+F` |
 | Keep working while it captures | Switch tabs or close the small window |
 | Keep only what was captured so far | **Parar aqui** |
 | Give up | **Cancelar**, or `Esc` on the page |
@@ -129,7 +129,7 @@ If you would rather not grant it, remove `"debugger"` from the list in `extensao
 
 What it doesn't do:
 
-- On Chrome's own pages, in the extension store and on a PDF opened in the browser, it saves only the part on the screen, and says so.
+- On Chrome's own pages, in the extension store and on a PDF opened in the browser, it saves only the part on the screen, and says so. In those cases, wait for the image to open before switching tabs.
 - Frames from another site, maps and editors that draw their own screen come out as they are showing.
 - A photo, video or drawing pinned behind the whole page repeats on every screen. The content comes out complete.
 - Text in the PDF is an image: you can't select or search it.
@@ -208,7 +208,7 @@ npm run preparar
 npm test
 ```
 
-There are 183 tests. Every test page carries a colored ruler that stores the number of each row, and the test reads the captured image to find rows that are missing, repeated or blurred. `npm run paginas` serves those pages at `http://127.0.0.1:8123`, so you can repeat any case by hand.
+There are 193 tests. Every test page carries a colored ruler that stores the number of each row, and the test reads the captured image to find rows that are missing, repeated or blurred. `npm run paginas` serves those pages at `http://127.0.0.1:8123`, so you can repeat any case by hand.
 
 Want to improve something? Start with [CONTRIBUTING.md](.github/CONTRIBUTING.md). Found a security flaw? See [SECURITY.md](.github/SECURITY.md).
 

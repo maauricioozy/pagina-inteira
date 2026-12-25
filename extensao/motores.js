@@ -124,14 +124,25 @@ export class MotorDepurador {
 
   esperarJanela() { return esperarJanela(this.#alvo.tabId, this.aoPausar, () => this.solto); }
 
-  async comando(metodo, parametros = {}, ms = 15000) {
+  /** @param repetir  refaz o pedido sem resposta ou recusado, logo no começo e depois cada vez mais espaçado */
+  async comando(metodo, parametros = {}, { repetir = false } = {}) {
+    const respostas = [];
+    const pedir = () => {
+      const resposta = chrome.debugger.sendCommand(this.#alvo, metodo, parametros).then((valor) => ({ valor }), (e) => {
+        if (repetir && /unable to capture/i.test(e.message)) return new Promise(() => {}); // vale como sem resposta
+        throw e;
+      });
+      resposta.catch(() => {}); // a que sobrar não tem quem a espere
+      respostas.push(resposta);
+    };
     try {
-      const resposta = chrome.debugger.sendCommand(this.#alvo, metodo, parametros).then((valor) => ({ valor }));
-      for (let prazo = performance.now() + ms; ;) {
-        const r = await Promise.race([resposta, dormir(1000)]);
+      pedir();
+      for (let prazo = performance.now() + 15000, espera = repetir ? 60 : 1000; ; espera = Math.min(1000, espera * 2)) {
+        const r = await Promise.race([...respostas, dormir(espera)]);
         if (r) return r.valor;
-        if (await this.esperarJanela()) prazo = performance.now() + ms;
+        if (await this.esperarJanela()) prazo = performance.now() + 15000;
         else if (performance.now() > prazo) throw new Falha('demorou', 'A página parou de responder.');
+        if (repetir) pedir();
       }
     } catch (e) {
       // O Chrome derruba o pedido em andamento antes de contar quem desligou: espera o motivo chegar.
@@ -140,9 +151,15 @@ export class MotorDepurador {
     }
   }
 
+  /**
+   * Com a página atrás de outra aba ou de outra janela, o Chrome muitas vezes só devolve uma foto quando recebe o
+   * pedido da seguinte. Por isso ele é repetido, e nunca com recorte: um que se atrase corta também a foto seguinte.
+   */
+  fotografar(parametros) { return this.comando('Page.captureScreenshot', parametros, { repetir: true }); }
+
   /** Tira a foto e devolve a promessa da imagem, que vai sendo aberta enquanto a página é conferida. */
   async foto() {
-    const { data } = await this.comando('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true });
+    const { data } = await this.fotografar({ format: 'png', optimizeForSpeed: true });
     return { imagem: paraImagem('data:image/png;base64,' + data) };
   }
 

@@ -1,5 +1,13 @@
 # Histórico de mudanças
 
+## 2.0.4 (24/12/2026)
+
+- Trocar de aba logo depois do clique não perde mais a captura nem tenta a aba errada.
+- Trocar de aba no meio de uma página longa não deixa mais a captura parada.
+- O atalho agora é `Alt+Shift+F`. O anterior, `Alt+Shift+P`, é do próprio Chrome e não funcionava para quem acabava de instalar.
+- Em página protegida ou PDF, que só podem ser fotografados com a aba à frente, sair antes da hora mostra um aviso, e não a foto de outra aba.
+- Depois de trocar os arquivos por uma versão nova, a extensão recomeça mesmo se o aviso for fechado antes da hora.
+
 ## 2.0.3 (24/12/2026)
 
 - A barra fixa do alto não some mais em site que abre com ela atrás da foto de capa e só depois a traz para a frente.

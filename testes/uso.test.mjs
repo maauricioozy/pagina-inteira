@@ -1,7 +1,9 @@
 // O que acontece quando a pessoa cancela, troca de aba, recarrega, fecha ou captura duas vezes.
 import { test, before, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { abrir } from './apoio/navegador.mjs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { abrir, copiaDaExtensao } from './apoio/navegador.mjs';
 import { ligarServidor } from './apoio/servidor.mjs';
 import { capturarEConferir, defeitosDaImagem, estado } from './apoio/conferir.mjs';
 
@@ -102,6 +104,107 @@ test('parar aqui entrega o que já foi capturado', async () => {
   assert.deepEqual(defeitos.filter((d) => /pulou|repetiu|borrado|começou/.test(d)), []);
   assert.ok(avisos.some((a) => /parar/.test(a)));
   await voltouAoNormal(pagina, antes);
+});
+
+test('trocar de aba logo depois do clique: a captura é da aba clicada', async () => {
+  // Navegador recém-aberto, com a janelinha ainda por carregar: é quando ela mais demora.
+  for (const espera of [0, 150, 300]) {
+    const novo = await abrir();
+    try {
+      const pagina = await novo.pagina(`${srv.base}/comum`);
+      await novo.clicarIcone(pagina);
+      await dormir(espera);
+      const outra = await novo.ctx.newPage();
+      await outra.bringToFront();
+      const { viewer, erro } = await novo.esperarResultado({ limite: 20000 });
+      assert.ok(viewer, `troca depois de ${espera} ms: ${erro}`);
+      assert.deepEqual((await defeitosDaImagem(viewer, 'comum')).defeitos, []);
+    } finally { await novo.fechar(); }
+  }
+});
+
+test('janelinha que nem chega a abrir: a captura acontece do mesmo jeito', async () => {
+  const pagina = await nav.pagina(`${srv.base}/comum`), ignorar = nav.viewers();
+  await nav.clicarIcone(pagina);
+  for (let i = 0; i < 400; i++) {
+    const janelinha = (await nav.alvos()).find((t) => t.type === 'page' && t.url.includes('/popup.html'));
+    if (janelinha) { await nav.cdp.send('Target.closeTarget', { targetId: janelinha.targetId }).catch(() => {}); break; }
+    await dormir(4);
+  }
+  const { viewer, erro } = await nav.esperarResultado({ limite: 20000, ignorar });
+  assert.ok(viewer, erro);
+  assert.deepEqual((await defeitosDaImagem(viewer, 'comum')).defeitos, []);
+});
+
+test('janelinha que só abre depois do fim: some sozinha, sem capturar de novo', async () => {
+  const copia = copiaDaExtensao(() => {}), arquivo = path.join(copia.pasta, 'popup.js');
+  writeFileSync(arquivo, 'await new Promise((ok) => setTimeout(ok, 2500));\n' + readFileSync(arquivo, 'utf8').replace(/^import .*$/m, '').replace('atualizada()', 'false'));
+  const lento = await abrir({ extensao: copia.pasta });
+  try {
+    const pagina = await lento.pagina(`${srv.base}/curta`);
+    // Na tela de resultado, a janelinha fecharia por causa da troca de aba: aqui o resultado abre atrás.
+    await lento.sw.evaluate(() => { const criar = chrome.tabs.create.bind(chrome.tabs); chrome.tabs.create = (o) => criar({ ...o, active: false }); });
+    await lento.clicarIcone(pagina);
+    const { viewer, erro } = await lento.esperarResultado({ limite: 20000 });
+    assert.ok(viewer, erro);
+    assert.ok(await lento.popup(), 'a janelinha ainda devia estar carregando');
+    for (let i = 0; i < 100 && await lento.popup(); i++) await dormir(50);
+    assert.equal(await lento.popup(), null, 'a janelinha devia ter sumido');
+    await dormir(700);
+    assert.equal(lento.viewers().length, 1, 'uma captura só');
+  } finally {
+    await lento.fechar();
+    copia.apagar();
+  }
+});
+
+test('clique pelo menu de extensões: a janelinha aparece assim que o Chrome deixa', async () => {
+  const pagina = await nav.pagina(`${srv.base}/longa`), ignorar = nav.viewers();
+  // O menu ainda está fechando quando o clique chega, e o Chrome recusa a janelinha por um instante.
+  await nav.sw.evaluate(() => {
+    const abrir = chrome.action.openPopup;
+    let recusas = 4;
+    chrome.action.openPopup = (...o) => {
+      if (recusas-- > 0) return Promise.reject(new Error('Cannot show popup for an inactive window.'));
+      chrome.action.openPopup = abrir;
+      return abrir.apply(chrome.action, o);
+    };
+  });
+  await nav.clicarIcone(pagina);
+  await nav.fotografando(1); // quem conta as fotos é a janelinha
+  const { viewer, erro } = await nav.esperarResultado({ limite: 20000, ignorar });
+  assert.ok(viewer, erro);
+  assert.deepEqual((await defeitosDaImagem(viewer, 'longa')).defeitos, []);
+});
+
+test('dois cliques seguidos valem por um', async () => {
+  const pagina = await nav.pagina(`${srv.base}/comum`), ignorar = nav.viewers();
+  await nav.clicarIcone(pagina);
+  await nav.clicarIcone(pagina);
+  const { viewer, erro } = await nav.esperarResultado({ limite: 20000, ignorar });
+  assert.ok(viewer, erro);
+  await dormir(700);
+  assert.equal(nav.viewers().length, ignorar.length + 1);
+});
+
+test('foto que o Chrome esquece ou recusa: a captura pede outra e segue', async () => {
+  const pagina = await nav.pagina(`${srv.base}/longa`), ignorar = nav.viewers();
+  // Com a página atrás de outra aba, o Chrome faz isso de verdade, mas nem sempre. Aqui é a cada três fotos.
+  await nav.sw.evaluate(() => {
+    const pedir = chrome.debugger.sendCommand;
+    let fotos = 0;
+    globalThis.devolver = () => { chrome.debugger.sendCommand = pedir; };
+    chrome.debugger.sendCommand = (alvo, metodo, ...resto) => {
+      if (metodo !== 'Page.captureScreenshot' || ++fotos % 3) return pedir.call(chrome.debugger, alvo, metodo, ...resto);
+      return fotos % 2 ? new Promise(() => {}) : Promise.reject(new Error('{"code":-32000,"message":"Unable to capture screenshot"}'));
+    };
+  });
+  try {
+    await nav.clicarIcone(pagina);
+    const { viewer, erro } = await nav.esperarResultado({ limite: 25000, ignorar });
+    assert.ok(viewer, erro);
+    assert.deepEqual((await defeitosDaImagem(viewer, 'longa')).defeitos, []);
+  } finally { await nav.sw.evaluate(() => globalThis.devolver()); }
 });
 
 test('trocar de aba no meio não perde a captura', async () => {

@@ -38,6 +38,40 @@ test('página protegida e PDF aberto: salva a parte visível e explica', () => c
   assert.match(await avisosDe(await capturarEndereco(nav, `${srv.base}/documento.pdf`)), /PDF aberto/);
 }));
 
+test('página protegida, com a pessoa já em outra aba: avisa, e não entrega a foto da outra', () => comNavegador({}, async (nav) => {
+  const outra = await nav.pagina(`${srv.base}/comum`);
+  let r = await nav.capturar(outra, { limite: 15000 }); // com esse clique, a extensão passa a ter acesso a ela
+  assert.ok(r.viewer, r.erro);
+  await r.viewer.close();
+  await nav.clicarIcone(await nav.pagina(`${srv.base}/longa`));
+  await nav.fotografando(2);
+  const protegida = await nav.pagina('chrome://version/');
+  await nav.clicarIcone(protegida); // espera na fila, e a pessoa sai antes de a vez chegar
+  let situacao = '';
+  const ate = async (texto) => { for (let i = 0; i < 100 && !texto.test(situacao); i++) { await dormir(30); situacao = await nav.situacao(); } };
+  await ate(/captura anterior/);
+  await nav.fecharPopup();
+  await outra.bringToFront();
+  await ate(/selo "!"/);
+  assert.match(situacao, /selo "!", O Chrome só fotografa esta página com a aba à frente/);
+  assert.equal(nav.viewers().length, 1, 'só a página longa');
+
+  await protegida.bringToFront();
+  const ignorar = nav.viewers();
+  await nav.clicarIcone(protegida); // mostra o aviso
+  const tentarDeNovo = async () => (await nav.popup())?.evaluate(() => {
+    const botao = document.getElementById('tentar'), aparece = !botao.hidden;
+    if (aparece) { botao.click(); document.getElementById('nota').className = ''; }
+    return aparece;
+  }).catch(() => false);
+  let tentou = false;
+  for (let i = 0; i < 100 && !tentou; i++) { await dormir(30); tentou = await tentarDeNovo(); }
+  assert.ok(tentou, await nav.situacao());
+  r = await nav.esperarResultado({ limite: 15000, ignorar });
+  assert.ok(r.viewer, r.erro);
+  assert.match(await avisosDe(r.viewer), /protege esta página/);
+}));
+
 test('arquivo do computador: inteiro com a permissão ligada; sem ela, ensina onde ligar', () => comNavegador({}, async (nav) => {
   const pasta = mkdtempSync(path.join(tmpdir(), 'pagina-inteira-arquivo-'));
   const arquivo = path.join(pasta, 'local.html');

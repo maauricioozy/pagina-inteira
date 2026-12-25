@@ -1,12 +1,51 @@
-// Recebe os pedidos da janelinha, faz uma captura por vez e abre a tela de resultado.
+// Recebe o clique no ícone, faz uma captura por vez e abre a tela de resultado.
 
 import { capturar } from './captura.js';
 import { guardar, limpar } from './banco.js';
+import { dormir } from './motores.js';
 
 const trabalhos = new Map();    // aba -> { controle, estado, fim }
 const recados = new Map();      // aba -> erro que a pessoa ainda não viu
 const janelinhas = new Map();   // aba -> porta da janelinha aberta
 let vez = Promise.resolve();    // fila: uma captura de cada vez
+
+/**
+ * Quem começa a captura é o clique, porque ele já vem com a aba clicada. A janelinha demora a abrir, e quem trocava
+ * de aba antes disso ficava sem captura ou com a da aba errada.
+ */
+chrome.action.onClicked.addListener(async (aba) => {
+  if (await trocaram()) { // a janelinha avisa e recomeça a extensão; sem ela, recomeça daqui
+    if (!await abrirJanelinha(aba)) chrome.runtime.reload();
+    return;
+  }
+  if (!recados.has(aba.id)) comecar(aba.id);
+  abrirJanelinha(aba);
+});
+
+/** Os arquivos da pasta são de outra versão: este código, que o Chrome guardou ao carregar a extensão, é o antigo. */
+const trocaram = () => fetch('manifest.json').then((r) => r.json())
+  .then((m) => m.version !== chrome.runtime.getManifest().version).catch(() => false);
+
+/**
+ * Só abre na aba da captura, e não fica presa ao ícone, senão o próximo clique não chegaria aqui. Quem clica pelo menu
+ * de extensões ainda está com ele aberto, e o Chrome recusa a janelinha até o menu sumir: por isso as tentativas.
+ */
+async function abrirJanelinha({ id: tabId, windowId }) {
+  for (let i = 0; i < 15 && !janelinhas.has(tabId); i++) {
+    try {
+      await chrome.action.setPopup({ tabId, popup: `popup.html?aba=${tabId}` });
+      const abriu = chrome.action.openPopup({ windowId });
+      chrome.action.setPopup({ tabId, popup: '' }).catch(() => {});
+      await abriu;
+      return true;
+    } catch {
+      const aba = await chrome.tabs.get(tabId).catch(() => null);
+      if (!aba?.active) return false; // a pessoa já foi para outra aba: a captura segue sem a janelinha
+      await dormir(80);
+    }
+  }
+  return janelinhas.has(tabId);
+}
 
 chrome.runtime.onConnect.addListener((porta) => {
   if (porta.name !== 'janelinha') return; // a porta "pagina" só avisa, a cada lado, que o outro saiu do ar
@@ -17,7 +56,8 @@ chrome.runtime.onConnect.addListener((porta) => {
       janelinhas.set(tabId, porta);
       const recado = recados.get(tabId);
       if (trabalhos.has(tabId)) porta.postMessage(trabalhos.get(tabId).estado);
-      else if (recado) { porta.postMessage(recado); esquecer(tabId); } else comecar(tabId);
+      else if (recado) { porta.postMessage(recado); esquecer(tabId); }
+      else porta.postMessage({ fase: 'pronto' }); // acabou antes de a janelinha abrir
     } else if (m.tipo === 'comecar') comecar(tabId, m.semRolar);
     else if (m.tipo === 'cancelar') cancelar(tabId);
     else if (m.tipo === 'parar') { const t = trabalhos.get(tabId); if (t) t.controle.parar = true; }
@@ -39,7 +79,7 @@ async function refazer({ tabId, semRolar }) {
   // A imagem já aparece na tela de resultado enquanto a captura dela ainda apaga as antigas. Em disco lento, isso demora.
   await trabalhos.get(tabId)?.fim;
   comecar(tabId, semRolar);
-  chrome.action.openPopup({ windowId: aba.windowId }).catch(() => {});
+  abrirJanelinha(aba);
 }
 
 chrome.runtime.onStartup.addListener(() => { limpar().catch(() => {}); });
@@ -56,7 +96,7 @@ function selo(tabId, texto, cor = '#0f7b6c', titulo = '') {
     chrome.action.setBadgeBackgroundColor({ tabId, color: cor }).catch(nada);
     chrome.action.setBadgeTextColor({ tabId, color: '#ffffff' }).catch(nada);
   }
-  chrome.action.setTitle({ tabId, title: titulo || 'Capturar a página inteira (Alt+Shift+P)' }).catch(nada);
+  chrome.action.setTitle({ tabId, title: titulo || chrome.runtime.getManifest().action.default_title }).catch(nada);
 }
 
 function contar(tabId, estado) {
@@ -131,7 +171,7 @@ async function avisar(tabId, erro) {
   recados.set(tabId, erro);
   selo(tabId, '!', '#b3261e', `${erro.mensagem} Clique para ver.`);
   const aba = await chrome.tabs.get(tabId).catch(() => null);
-  if (aba?.active) await chrome.action.openPopup({ windowId: aba.windowId }).catch(() => {});
+  if (aba?.active) await abrirJanelinha(aba);
 }
 
 /** Abre ao lado da página, na mesma janela. Só toma a frente se a pessoa ainda estiver nela. */

@@ -21,6 +21,13 @@ export function copiaDaExtensao(mudar) {
   return { pasta, apagar: () => rmSync(pasta, { recursive: true, force: true }) };
 }
 
+/** Recém-instalada ou reiniciada, a extensão ainda não ouve o ícone. A ida e volta ao Chrome confirma que já ouve. */
+async function pronta(sw) {
+  for (let i = 0; i < 250 && !await sw.evaluate(() => chrome.runtime.onConnect.hasListeners()).catch(() => false); i++) await dormir(20);
+  await sw.evaluate(() => chrome.action.getBadgeText({}));
+  return sw;
+}
+
 export async function abrir({ escala = 1, largura = 1280, altura = 900, visivel = false, extensao = EXTENSAO, outras = [], argumentos = [], baixados, executavel = process.env.CHROMIUM } = {}) {
   const todas = [extensao, ...outras].join(',');
   const perfil = mkdtempSync(path.join(tmpdir(), 'pagina-inteira-teste-'));
@@ -39,7 +46,7 @@ export async function abrir({ escala = 1, largura = 1280, altura = 900, visivel 
       `--window-size=${largura},${altura}`, ...argumentos
     ]
   });
-  const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
+  const sw = await pronta(ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker'));
   const id = new URL(sw.url()).host;
   const cdp = await ctx.browser().newBrowserCDPSession();
   const alvos = async () => (await cdp.send('Target.getTargets', { filter: [{}] })).targetInfos;
@@ -182,7 +189,7 @@ export async function abrir({ escala = 1, largura = 1280, altura = 900, visivel 
       await g.evaluate(async ([extensionId, chave]) => {
         await chrome.developerPrivate.updateExtensionConfiguration({ extensionId, ...chave });
       }, [id, chave]);
-      const novo = await reiniciou;
+      const novo = await pronta(await reiniciou);
       await g.close();
       return novo;
     },

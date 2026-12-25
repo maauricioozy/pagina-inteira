@@ -23,6 +23,15 @@ test('a versão do manifesto e a do código são a mesma', () => {
   assert.equal(ler('versao.js').match(/VERSAO = '([^']+)'/)[1], manifesto.version);
 });
 
+test('o Chrome dá o atalho anunciado a quem acabou de instalar', async () => {
+  // Combinação que o próprio Chrome usa é recusada sem aviso. Foi o que aconteceu com Alt+Shift+P, que virou "criar grupo de abas".
+  const nav = await abrir(), anunciado = manifesto.commands._execute_action.suggested_key.default;
+  try {
+    assert.ok((await nav.sw.evaluate(() => chrome.commands.getAll()))[0].shortcut, `${anunciado} foi recusado`);
+    assert.ok(manifesto.action.default_title.includes(anunciado), 'o texto do ícone anuncia outro atalho');
+  } finally { await nav.fechar(); }
+});
+
 test('nenhum código vem de fora, e o Chrome barra qualquer conversa da extensão com a internet', async () => {
   for (const nome of codigo) assert.doesNotMatch(ler(nome), /https?:\/\/(?!www\.w3\.org)|\beval\(|new Function/, nome);
   const srv = await ligarServidor(), nav = await abrir();
@@ -51,17 +60,24 @@ test('todo arquivo citado existe, e não sobra código sem uso', () => {
   assert.deepEqual(arquivos.filter((n) => /\.(js|css|html|png)$/.test(n) && !usados.has(n)), []);
 });
 
-test('arquivos trocados por uma versão nova: a extensão recomeça sozinha e captura', async () => {
-  const antiga = copiaDaExtensao((m) => { m.version = '1.9.0'; });
+for (const caso of ['', ', com a janelinha presa ao ícone', ', mesmo trocando de aba durante o aviso']) test(`arquivos trocados por uma versão nova${caso}: a extensão recomeça sozinha e captura`, async () => {
+  const presa = caso.includes('presa'), troca = caso.includes('trocando');
+  // Até a 2.0.3 a janelinha ficava presa ao ícone pelo manifesto, e era ela quem recebia o clique.
+  const antiga = copiaDaExtensao((m) => { m.version = '1.9.0'; if (presa) m.action.default_popup = 'popup.html'; });
   writeFileSync(path.join(antiga.pasta, 'versao.js'), ler('versao.js').replace(manifesto.version, '1.9.0'));
   const srv = await ligarServidor(), nav = await abrir({ extensao: antiga.pasta });
   try {
     await nav.telaDeExtensoes();
     const pagina = await nav.pagina(`${srv.base}/curta`);
-    assert.ok((await nav.capturar(pagina)).viewer);
+    if (!presa) assert.ok((await nav.capturar(pagina)).viewer);
     cpSync(EXTENSAO, antiga.pasta, { recursive: true, filter: (de) => !de.endsWith('.pdf') });
     const reiniciou = nav.ctx.waitForEvent('serviceworker', { timeout: 15000 });
     await nav.clicarIcone(pagina);
+    if (troca) {
+      const aviso = async () => (await nav.popup())?.evaluate(() => document.getElementById('status').textContent).catch(() => null);
+      for (let i = 0; i < 100 && !/atualizada/.test(await aviso()); i++) await new Promise((ok) => setTimeout(ok, 20));
+      await (await nav.ctx.newPage()).bringToFront(); // a janelinha fecha antes da hora
+    }
     assert.equal(await (await reiniciou).evaluate(() => chrome.runtime.getManifest().version), manifesto.version);
     const { viewer, erro } = await nav.capturar(pagina);
     assert.ok(viewer, erro);

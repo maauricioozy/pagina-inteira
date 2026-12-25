@@ -1,5 +1,5 @@
-// A janelinha: começa a captura ao abrir e conta o que está acontecendo. Fechar não interrompe nada,
-// porque quem trabalha é o service worker.
+// A janelinha: conta o que está acontecendo na aba do endereço dela. Fechar não interrompe nada, porque
+// quem começa e faz a captura é o service worker.
 
 import { atualizada } from './versao.js';
 
@@ -49,7 +49,10 @@ if (atualizada()) {
   $('status').textContent = 'A Página Inteira foi atualizada';
   $('nota').textContent = 'Ela vai recomeçar na versão nova. Clique no ícone outra vez.';
   $('cancelar').hidden = true;
-  setTimeout(() => chrome.runtime.reload(), 1600);
+  const recomecar = () => chrome.runtime.reload();
+  setTimeout(recomecar, 1600);
+  // Quem clica de novo ou troca de aba antes disso fecha a janelinha. No "pagehide" já seria tarde: o pedido se perde.
+  document.addEventListener('visibilitychange', () => { if (document.hidden) recomecar(); });
 } else {
   const porta = chrome.runtime.connect({ name: 'janelinha' });
   porta.onMessage.addListener(mostrar);
@@ -59,6 +62,5 @@ if (atualizada()) {
     $('cancelar').disabled = $('parar').disabled = false;
     porta.postMessage({ tipo: 'comecar' });
   };
-  const [aba] = await chrome.tabs.query({ active: true, currentWindow: true });
-  porta.postMessage({ tipo: 'abrir', tabId: aba.id });
+  porta.postMessage({ tipo: 'abrir', tabId: Number(new URLSearchParams(location.search).get('aba')) });
 }

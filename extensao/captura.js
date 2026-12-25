@@ -62,18 +62,20 @@ class Pagina {
 
 /** Páginas onde nenhuma extensão entra: guarda o que está na tela e explica o motivo. */
 async function soVisivel(aba, motivo) {
-  let blob;
-  try {
-    const endereco = await comLimite(chrome.tabs.captureVisibleTab(aba.windowId, { format: 'png' }), 10000, '');
-    blob = await (await fetch(endereco)).blob();
-  } catch {
+  const olhar = () => chrome.tabs.get(aba.id).catch(() => { throw new Falha('fechou', 'A aba foi fechada.'); });
+  const antes = await olhar();
+  const endereco = await comLimite(chrome.tabs.captureVisibleTab(antes.windowId, { format: 'png' }), 10000, '').catch(() => null);
+  const { active, status } = await olhar();
+  // Esta foto pega a aba que estiver à frente, seja qual for.
+  if (!antes.active || !active) throw new Falha('saiu', 'O Chrome só fotografa esta página com a aba à frente, e você já estava em outra. Clique em “Tentar de novo” e espere a imagem abrir.');
+  if (!endereco) {
     // O clique só dá acesso depois que a página nova mostra alguma coisa: antes disso, a tela ainda é a da anterior.
-    const { status } = await chrome.tabs.get(aba.id).catch(() => aba);
     if (status === 'loading') throw new Falha('carregando', 'A página ainda não apareceu. Espere ela carregar e clique no ícone da extensão outra vez.');
     const arquivos = await chrome.extension.isAllowedFileSchemeAccess().catch(() => true);
     throw new Falha('bloqueada', 'O Chrome não deixa a extensão ver esta página.' + (arquivos ? '' :
       ' Se ela é um arquivo do seu computador, abra chrome://extensions, clique em “Saiba mais” na Página Inteira e ligue “Permitir acesso a URLs de arquivo”.'));
   }
+  const blob = await (await fetch(endereco)).blob();
   const foto = await createImageBitmap(blob), { width: largura, height: altura } = foto;
   foto.close();
   return { titulo: aba.title, url: aba.url, partes: [{ blob, largura, altura }], largura, altura, dpr: largura / (aba.width || largura), avisos: [AVISO_VISIVEL[motivo]], modo: 'visivel', telas: 1 };
@@ -768,7 +770,7 @@ class Captura {
   /** Obriga a página a desenhar um quadro, que é quando ela percebe que rolou. */
   async quadro() {
     if (this.motor.nome === 'depurador') {
-      await this.seSair(this.motor.comando('Page.captureScreenshot', { format: 'jpeg', quality: 1, clip: { x: 0, y: 0, width: 8, height: 8, scale: 1 } }));
+      await this.seSair(this.motor.fotografar({ format: 'jpeg', quality: 1 }));
     } else await dormir(60);
   }
 
