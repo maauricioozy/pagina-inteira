@@ -45,15 +45,23 @@ test('página protegida, com a pessoa já em outra aba: avisa, e não entrega a 
   await r.viewer.close();
   await nav.clicarIcone(await nav.pagina(`${srv.base}/longa`));
   await nav.fotografando(2);
+  // A página longa fica parada até a pessoa sair. Sem isso, em máquina rápida ela acaba antes, e a vez chega cedo.
+  await nav.sw.evaluate(() => {
+    const pedir = chrome.debugger.sendCommand;
+    const saiu = new Promise((ok) => { globalThis.soltar = () => { chrome.debugger.sendCommand = pedir; ok(); }; });
+    chrome.debugger.sendCommand = async (...pedido) => { await saiu; return pedir.apply(chrome.debugger, pedido); };
+  });
   const protegida = await nav.pagina('chrome://version/');
   await nav.clicarIcone(protegida); // espera na fila, e a pessoa sai antes de a vez chegar
   let situacao = '';
-  const ate = async (texto) => { for (let i = 0; i < 100 && !texto.test(situacao); i++) { await dormir(30); situacao = await nav.situacao(); } };
+  const ate = async (texto) => { for (const fim = Date.now() + 15000; Date.now() < fim && !texto.test(situacao);) { await dormir(30); situacao = await nav.situacao(); } };
   await ate(/captura anterior/);
   await nav.fecharPopup();
   await outra.bringToFront();
+  await nav.sw.evaluate(() => globalThis.soltar());
   await ate(/selo "!"/);
   assert.match(situacao, /selo "!", O Chrome só fotografa esta página com a aba à frente/);
+  for (let i = 0; i < 200 && !nav.viewers().length; i++) await dormir(50); // o Playwright demora a ver a aba nova
   assert.equal(nav.viewers().length, 1, 'só a página longa');
 
   await protegida.bringToFront();
@@ -210,6 +218,15 @@ test('a extensão é recarregada no meio: a página volta ao normal sozinha', ()
   await nav.sw.evaluate(() => chrome.runtime.reload()).catch(() => {});
   await dormir(1200);
   assert.deepEqual(await estado(pagina), antes);
+}));
+
+test('página que não responde à limpeza: o resultado sai assim mesmo, e a fila anda', () => comNavegador({}, async (nav) => {
+  const pagina = await nav.pagina(`${srv.base}/longa`);
+  // Uma página travada de vez não responde nem a isto, e esperar sem prazo calava a extensão em todas as abas.
+  await nav.sw.evaluate(() => { chrome.scripting.removeCSS = () => new Promise(() => {}); });
+  const { viewer, erro } = await nav.capturar(pagina, { limite: 20000 });
+  assert.ok(viewer, erro);
+  assert.deepEqual((await defeitosDaImagem(viewer, 'longa')).defeitos, []);
 }));
 
 test('janela anônima: captura certa e nada gravado no perfil normal', () => comNavegador({}, async (nav) => {

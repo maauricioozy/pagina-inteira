@@ -68,6 +68,7 @@ export class MotorDepurador {
   #alvo;
   #casa;
   #preso = false;
+  #assistida = false;
 
   static async abrir(tabId, url, { aoPausar } = {}) {
     const motor = new MotorDepurador();
@@ -142,13 +143,29 @@ export class MotorDepurador {
         if (r) return r.valor;
         if (await this.esperarJanela()) prazo = performance.now() + 15000;
         else if (performance.now() > prazo) throw new Falha('demorou', 'A página parou de responder.');
-        if (repetir) pedir();
+        if (repetir) {
+          if (espera > 240 || (espera > 60 && !(await chrome.tabs.get(this.#alvo.tabId)).active)) this.#assistir();
+          pedir();
+        }
       }
     } catch (e) {
       // O Chrome derruba o pedido em andamento antes de contar quem desligou: espera o motivo chegar.
       if (/detached|not attached/i.test(e.message)) for (let i = 0; i < 20 && !this.solto; i++) await dormir(15);
       throw e;
     }
+  }
+
+  /**
+   * Página que não aparece na tela o Chrome desenha uma vez por segundo, e a que tem quadro de outro site espera por
+   * isso em quase toda foto. Com uma gravação de tela ligada, mesmo minúscula, ela volta ao ritmo normal, sem perceber
+   * nada. Os quadros da gravação não servem para nada: depois de três sem resposta o Chrome deixa de mandar. Ela acaba
+   * junto com a depuração.
+   */
+  #assistir() {
+    if (this.#assistida) return;
+    this.#assistida = true;
+    chrome.debugger.sendCommand(this.#alvo, 'Page.startScreencast', { format: 'jpeg', quality: 1, maxWidth: 32, maxHeight: 32 })
+      .catch(() => { this.#assistida = false; });
   }
 
   /**

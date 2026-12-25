@@ -219,6 +219,43 @@ test('trocar de aba no meio não perde a captura', async () => {
   await voltouAoNormal(pagina, antes);
 });
 
+test('com a aba atrás, vídeo e mapa de outro site também saem, e sem arrastar a captura', async () => {
+  // Página que não aparece na tela o Chrome desenha uma vez por segundo, e a foto espera por isso, a não ser que a
+  // tela esteja sendo gravada. No navegador dos testes isso quase não acontece. Aqui é em toda foto.
+  await nav.sw.evaluate(() => {
+    const pedir = chrome.debugger.sendCommand;
+    const contas = globalThis.contas = { esperaram: 0, gravacoes: 0 };
+    let desenho = null;
+    globalThis.devolver = () => { chrome.debugger.sendCommand = pedir; };
+    // Cinquenta voltas curtas, e não um segundo no relógio: em computador travado, atrasam junto com a captura.
+    const desenhar = async () => {
+      for (let i = 0; i < 50 && !contas.gravacoes; i++) await new Promise((ok) => setTimeout(ok, 20));
+      if (!contas.gravacoes) contas.esperaram++;
+      desenho = null;
+    };
+    chrome.debugger.sendCommand = async (alvo, metodo, ...resto) => {
+      const resposta = await pedir.call(chrome.debugger, alvo, metodo, ...resto);
+      contas.alvo = alvo;
+      if (metodo === 'Page.startScreencast') contas.gravacoes++;
+      if (metodo === 'Page.captureScreenshot' && !contas.gravacoes) await (desenho ??= desenhar());
+      return resposta;
+    };
+  });
+  try {
+    const outra = await nav.pagina(`${srv.base}/curta`);
+    const { pagina, antes, ignorar } = await comecar('quadro-de-fora', { y: 0, espera: 0 });
+    await outra.bringToFront();
+    const { viewer, erro } = await nav.esperarResultado({ ignorar });
+    const { esperaram, gravacoes } = await nav.sw.evaluate(() => globalThis.contas);
+    assert.ok(esperaram < 6, `${esperaram} fotos esperaram o Chrome desenhar a página de trás`);
+    assert.ok(viewer, erro);
+    assert.equal(gravacoes, 1, 'a gravação da tela deve ligar uma vez só');
+    assert.deepEqual((await defeitosDaImagem(viewer, 'quadro-de-fora')).defeitos, []);
+    await voltouAoNormal(pagina, antes);
+    await assert.rejects(nav.sw.evaluate(() => chrome.debugger.sendCommand(globalThis.contas.alvo, 'Page.enable')), /not attached/i);
+  } finally { await nav.sw.evaluate(() => globalThis.devolver()); }
+});
+
 test('outra janela em foco não perde a captura, e o resultado abre na janela certa', async () => {
   const { pagina, antes, ignorar } = await comecar();
   const janela = await nav.sw.evaluate(async (url) => (await chrome.windows.create({ url, focused: true })).id, `${srv.base}/curta`);

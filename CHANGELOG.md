@@ -1,5 +1,10 @@
 # Histórico de mudanças
 
+## 2.0.6 (25/12/2026)
+
+- Página com vídeo, mapa ou anúncio de outro site ficava muito lenta se você trocasse de aba durante a captura. Em portal de notícia, levava de 40 segundos a um minuto. Agora leva cerca de 20 segundos.
+- Se a página trava de vez no meio da captura, agora aparece um aviso. Antes, a extensão ficava calada, e as capturas das outras abas esperavam sem fim.
+
 ## 2.0.5 (24/12/2026)
 
 - Vídeo, mapa ou anúncio de outro site, dentro da página, podia sair em branco. Agora a captura espera ele aparecer.

@@ -56,7 +56,8 @@ class Pagina {
   async fechar() {
     chrome.runtime.onConnect.removeListener(this.#aoLigar);
     await this.pedir('restaurar').catch(() => {});
-    await chrome.scripting.removeCSS({ target: { tabId: this.tabId, allFrames: true }, files: ['pagina.css'], origin: 'USER' }).catch(() => {});
+    const limpar = chrome.scripting.removeCSS({ target: { tabId: this.tabId, allFrames: true }, files: ['pagina.css'], origin: 'USER' });
+    await comLimite(limpar, 3000, '').catch(() => {}); // página travada não responde nem a isto
   }
 }
 

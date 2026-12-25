@@ -135,6 +135,7 @@ What it doesn't do:
 - Text in the PDF is an image: you can't select or search it.
 - An endless page stops at 120,000 pixels, with a notice. A very tall page is split into images of up to 16,000 pixels that fit together.
 - A minimized window pauses the capture until you open it again, because Chrome doesn't draw minimized pages.
+- With the computer at its limit, rendering a video for example, keep the page in front. Chrome gives a background tab almost no processor time, and the capture can take very long or stop with a notice.
 - A click while the page is still blank has to be repeated once it shows up. That is a Chrome rule.
 - A bar that the site only creates or shows after the click can be missing from the image, with no notice. Wait for the page to finish opening.
 - With little free memory, it hands over what fit and says so. If far too little is left, Chrome drops the capture, and the page goes back to normal. A 90,000-pixel page needs about 330 MB with Windows at 100% and 820 MB at 200%.
@@ -208,7 +209,7 @@ npm run preparar
 npm test
 ```
 
-There are 194 tests. Every test page carries a colored ruler that stores the number of each row, and the test reads the captured image to find rows that are missing, repeated or blurred. `npm run paginas` serves those pages at `http://127.0.0.1:8123`, so you can repeat any case by hand.
+There are 196 tests. Every test page carries a colored ruler that stores the number of each row, and the test reads the captured image to find rows that are missing, repeated or blurred. `npm run paginas` serves those pages at `http://127.0.0.1:8123`, so you can repeat any case by hand.
 
 Want to improve something? Start with [CONTRIBUTING.md](.github/CONTRIBUTING.md). Found a security flaw? See [SECURITY.md](.github/SECURITY.md).
 
