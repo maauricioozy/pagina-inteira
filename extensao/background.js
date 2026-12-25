@@ -14,7 +14,9 @@ let vez = Promise.resolve();    // fila: uma captura de cada vez
  * de aba antes disso ficava sem captura ou com a da aba errada.
  */
 chrome.action.onClicked.addListener(async (aba) => {
-  if (await trocaram()) { // a janelinha avisa e recomeça a extensão; sem ela, recomeça daqui
+  if (await trocaram()) {
+    // A janelinha avisa e recomeça a extensão. Se ela não abrir, ou se fechar antes de conseguir pedir, recomeça daqui.
+    setTimeout(() => chrome.runtime.reload(), 4000);
     if (!await abrirJanelinha(aba)) chrome.runtime.reload();
     return;
   }

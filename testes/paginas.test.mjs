@@ -9,7 +9,7 @@ import { ligarServidor } from './apoio/servidor.mjs';
 import { PAGINAS } from './apoio/paginas.mjs';
 import { capturarEConferir } from './apoio/conferir.mjs';
 
-const FORA = ['quadro-dentro', 'quadro-exemplo', 'csp.css', 'imagem'];
+const FORA = ['quadro-dentro', 'quadro-exemplo', 'quadro-ocupado', 'csp.css', 'imagem'];
 const LENTAS = ['enorme', 'infinita'];       // vão por último, em testes/longas.test.mjs
 const [parte, total] = (process.env.GRUPO || '1/1').split('/').map(Number);
 const nomes = Object.keys(PAGINAS).filter((n) => !FORA.includes(n) && !LENTAS.includes(n)).filter((_, i) => i % total === parte - 1);

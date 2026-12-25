@@ -324,6 +324,18 @@ export const PAGINAS = {
       addEventListener('message',(e)=>{const q=quadros.find(q=>q.contentWindow===e.source);if(q&&q.dataset.n<7)q.classList.add('pronto')})`)
   },
   'quadro-exemplo': { sobre: '(conteúdo de um dos quadros)', corpo: () => doc('Exemplo', 'body{background:#0088ff}', '', "setTimeout(()=>parent.postMessage('pronto','*'),900)") },
+  'quadro-de-fora': {
+    sobre: 'vídeo ou mapa de outro site, à vista desde o começo, que ainda leva um instante para se desenhar quando entra na tela',
+    blocos: faixa(7, 900), marcas: { secao: 6 },
+    corpo: () => doc('Quadros de outro site', 'iframe{position:absolute;right:0;top:200px;width:300px;height:300px;border:0}',
+      montar(faixa(7, 900), (n) => (n > 1 ? '<iframe></iframe>' : '')),
+      "for(const q of document.querySelectorAll('iframe'))q.src='http://localhost:'+location.port+'/quadro-ocupado'")
+  },
+  'quadro-ocupado': {
+    sobre: '(conteúdo de um dos quadros)',
+    corpo: () => doc('Ocupado', 'body{background:#0088ff}', '',
+      'new IntersectionObserver((l,o)=>{if(l.some(e=>e.isIntersecting)){o.disconnect();const fim=performance.now()+100;while(performance.now()<fim);}}).observe(document.documentElement)')
+  },
   'quadro-dentro': { sobre: '(conteúdo do quadro)', blocos: faixa(7, 700), marcas: {}, corpo: () => doc('Dentro do quadro', '', montar(faixa(7, 700))) },
 
   sombra: {

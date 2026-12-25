@@ -1,5 +1,10 @@
 # Histórico de mudanças
 
+## 2.0.5 (24/12/2026)
+
+- Vídeo, mapa ou anúncio de outro site, dentro da página, podia sair em branco. Agora a captura espera ele aparecer.
+- Em computador ocupado, trocar de aba durante o aviso de versão nova podia deixar a extensão sem recomeçar. Agora ela recomeça sozinha.
+
 ## 2.0.4 (24/12/2026)
 
 - Trocar de aba logo depois do clique não perde mais a captura nem tenta a aba errada.

@@ -52,7 +52,7 @@
   const inquietos = new WeakMap();          // quantas vezes cada elemento mudou
   const novatos = new WeakSet();            // elementos que o site criou durante a captura
   const desistidos = new WeakSet();         // imagens e quadros que não chegaram a tempo
-  const escondidos = new WeakMap();         // quadro que o site escondia até ficar pronto -> quando ele apareceu na tela
+  const pinturas = new WeakMap();           // quadro de outro site -> até quando esperar ele ser pintado (0: ainda carrega, ou o site o esconde)
   let marcados = new Set(), folhas = new Map(), pausadas = [], videos = [], fundos = new Map();
   let presos = new Set(), regras = new Map(), etiqueta = 0; // peças que ficam como saíram na foto, e as folhas de estilo que as prendem
   let porDesenhar = false, espera = 0;      // animação levada ao fim que o navegador ainda não desenhou, e desde quando a captura espera por isso
@@ -1245,22 +1245,24 @@
   }
 
   /**
-   * O site acaba de mostrar este quadro? Outro site se desenha à parte: o lugar já está aberto, e o que há dentro
-   * ainda leva um instante para ser pintado. A foto tirada antes disso sai com um buraco branco, e ninguém avisa.
+   * Quadro de outro site (vídeo, mapa, anúncio) se desenha à parte, e só depois de entrar na tela. O lugar já está
+   * aberto, e o que há dentro ainda leva um instante: a foto tirada antes sai com um buraco, e ninguém avisa.
    */
   function pintando(n) {
-    if (!escondidos.has(n)) return false;
-    const agora = performance.now(), desde = escondidos.get(n) || agora;
-    if (agora - desde < 400) escondidos.set(n, desde);
-    else escondidos.delete(n);
-    return escondidos.has(n);
+    const agora = performance.now();
+    let ate = pinturas.get(n);
+    if (!ate) pinturas.set(n, ate = agora + (ate === 0 ? 400 : 250));
+    return agora < ate;
   }
+
+  const deOutroSite = (n, r) => r.width > 80 && r.height > 40 && (pinturas.has(n) || !n.contentDocument) && estaAVista(n, r);
 
   /**
    * Imagens visíveis que ainda não chegaram. "prometidas" são as que o site preenche por script (as que já têm
    * o lugar reservado e nem endereço têm ainda também contam), e os quadros que ele só mostra depois de prontos;
-   * "pintando", os quadros que ele acabou de mostrar; "adiante", as imagens que ele deixou para quando a pessoa
-   * rolar até lá. "desenha": há uma tela desenhada por script (canvas) grande à vista, e o que muda nela ninguém avisa.
+   * "pintando", os quadros de outro site que acabaram de entrar na tela; "adiante", o que só aparece quando a pessoa
+   * rolar até lá: imagens que o site deixou para depois e quadros de outro site. "desenha": há uma tela desenhada
+   * por script (canvas) grande à vista, e o que muda nela ninguém avisa.
    */
   function pendencias(desistir) {
     let faltam = 0, prometidas = 0, pintam = 0, pedidos = 0, adiante = 0, desenha = false;
@@ -1281,16 +1283,21 @@
         (PROMESSAS.some((a) => n.getAttribute(a)) || (!n.getAttribute('src') && r.width > 40 && r.height > 40 && estilo(n).backgroundImage === 'none'));
       const carregando = nome === 'img' && !n.complete && !!(n.currentSrc || n.src);
       const oculto = nome === 'iframe' && r.width > 80 && estilo(n).opacity < 0.1;
-      if (oculto) escondidos.set(n, 0);
+      if (oculto) pinturas.set(n, 0);
       if (r.bottom <= -40 || r.top >= innerHeight + 40) {
         if (r.top > 0 && (prometida || carregando) && estaAVista(n, r)) adiante++;
+        // Um quadro só já vale a passada rápida pela página: ele começa a se desenhar, e a buscar o que falta, antes da foto.
+        else if (r.top > 0 && nome === 'iframe' && !pinturas.has(n) && deOutroSite(n, r)) adiante += 2;
         continue;
       }
       if (nome === 'iframe' && !oculto) {
-        if (r.bottom > 0 && r.top < innerHeight && pintando(n)) pintam++;
-        // O navegador só registra o carregamento do quadro quando ele termina.
+        if (r.bottom > 0 && r.top < innerHeight && deOutroSite(n, r) && pintando(n)) pintam++;
+        // O navegador só registra o carregamento do quadro quando ele termina, e só então ele começa a se desenhar.
         if (r.width > 80 && r.height > 40 && /^https?:/.test(n.src) && !performance.getEntriesByName(n.src).length &&
-          performance.getEntriesByType('resource').length < 240 && estaAVista(n, r)) falta(n);
+          performance.getEntriesByType('resource').length < 240 && !desistidos.has(n) && estaAVista(n, r)) {
+          pinturas.set(n, 0);
+          falta(n);
+        }
       } else if (carregando) {
         if (!desistidos.has(n) && estaAVista(n, r)) falta(n);
       } else if ((prometida || oculto) && !desistidos.has(n) && estaAVista(n, r)) {
