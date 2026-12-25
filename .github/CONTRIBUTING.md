@@ -10,7 +10,7 @@ Abra uma [issue](https://github.com/maauricioozy/pagina-inteira/issues/new/choos
 
 1. Faça um fork e crie um ramo.
 2. Carregue a pasta `extensao` no Chrome, como explica o [README](../README.md#instalar). Depois de cada mudança, clique no botão de recarregar do cartão dela, em `chrome://extensions`.
-3. Rode os testes, com o Node 20.11 ou mais novo. São 196, em um navegador separado do seu e sem abrir janela. No computador do autor, levam uns 5 minutos:
+3. Rode os testes, com o Node 20.11 ou mais novo. São 197, em um navegador separado do seu e sem abrir janela. No computador do autor, levam uns 5 minutos:
 
    ```powershell
    cd testes
@@ -29,7 +29,7 @@ Para a Página Inteira continuar simples e confiável:
 - **Página que saiu errada vira página de teste.** Ela entra em `testes/apoio/paginas.mjs`, com a mesma estrutura do site e conteúdo inventado. O teste precisa falhar antes da correção e passar depois.
 - **Nenhuma permissão a mais.** Um teste confere a lista. Se não houver outro jeito, explique o motivo e atualize a tabela dos dois README.
 - **Nada sai do computador.** O `manifest.json` proíbe a extensão de conversar com a internet, e outro teste confere.
-- **Mudou algo em `extensao`? Suba a versão** em `manifest.json` e em `versao.js`. É por esse número que ela percebe que os arquivos foram trocados e recomeça na versão nova.
+- **Mudou algo em `extensao`? Suba a versão** em `manifest.json`, em `versao.js` e no nome do arquivo `inicio-2-0-7.js`, que o `manifest.json` cita. É pelo número que ela percebe que os arquivos foram trocados, e é pelo nome novo que o Chrome larga o código antigo ao abrir. Um teste confere os três.
 - **As cores ficam no começo de `extensao/tela.css`,** no claro e no escuro. Use as variáveis de lá.
 
 Ao participar, você concorda com o [código de conduta](CODE_OF_CONDUCT.md).

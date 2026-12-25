@@ -158,6 +158,8 @@ No. Download, extract and load the folder in Chrome.
 <summary><b>I clicked and nothing happened.</b></summary>
 
 Wait for the page to show up and click again. Pages that were already open before you installed or updated the extension also work, without reloading them.
+
+Just replaced the files with a new version? Click the reload button on the Página Inteira card, in `chrome://extensions`.
 </details>
 
 <details>
@@ -184,6 +186,7 @@ Plain JavaScript, no libraries and no build step.
 
 ```text
 extensao/            the extension, ready to load in Chrome
+  inicio-*.js        where Chrome starts. The name carries the version, so Chrome never keeps the old code
   background.js      handles the click, queues captures and opens the result
   captura.js         the capture from start to finish: scroll, shoot, check and repeat if something changed
   pagina.js          what runs inside the page: finds what scrolls, pins what repeats and puts everything back
@@ -209,7 +212,7 @@ npm run preparar
 npm test
 ```
 
-There are 196 tests. Every test page carries a colored ruler that stores the number of each row, and the test reads the captured image to find rows that are missing, repeated or blurred. `npm run paginas` serves those pages at `http://127.0.0.1:8123`, so you can repeat any case by hand.
+There are 197 tests. Every test page carries a colored ruler that stores the number of each row, and the test reads the captured image to find rows that are missing, repeated or blurred. `npm run paginas` serves those pages at `http://127.0.0.1:8123`, so you can repeat any case by hand.
 
 Want to improve something? Start with [CONTRIBUTING.md](.github/CONTRIBUTING.md). Found a security flaw? See [SECURITY.md](.github/SECURITY.md).
 

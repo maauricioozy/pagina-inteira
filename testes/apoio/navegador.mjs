@@ -1,7 +1,7 @@
 // Abre um Chromium de teste com perfil temporário, carrega a extensão e age como uma pessoa:
 // clica no ícone, espera a aba de resultado e lê a imagem.
 import { chromium } from 'playwright';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,9 +28,8 @@ async function pronta(sw) {
   return sw;
 }
 
-export async function abrir({ escala = 1, largura = 1280, altura = 900, visivel = false, extensao = EXTENSAO, outras = [], argumentos = [], baixados, executavel = process.env.CHROMIUM } = {}) {
+export async function abrir({ escala = 1, largura = 1280, altura = 900, visivel = false, extensao = EXTENSAO, outras = [], argumentos = [], baixados, perfil = mkdtempSync(path.join(tmpdir(), 'pagina-inteira-teste-')), executavel = process.env.CHROMIUM } = {}) {
   const todas = [extensao, ...outras].join(',');
-  const perfil = mkdtempSync(path.join(tmpdir(), 'pagina-inteira-teste-'));
   if (baixados) {
     mkdirSync(path.join(perfil, 'Default'));
     writeFileSync(path.join(perfil, 'Default/Preferences'), JSON.stringify({ download: { default_directory: baixados, prompt_for_download: false } }));
@@ -46,7 +45,9 @@ export async function abrir({ escala = 1, largura = 1280, altura = 900, visivel 
       `--window-size=${largura},${altura}`, ...argumentos
     ]
   });
-  const sw = await pronta(ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker'));
+  // Reaberto com os arquivos trocados, o Chrome às vezes sobe o código antigo por um instante, antes de pôr o novo no lugar.
+  const primeiro = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
+  const sw = await pronta(primeiro).catch(async () => pronta(ctx.serviceWorkers().find((outro) => outro !== primeiro) || await ctx.waitForEvent('serviceworker')));
   const id = new URL(sw.url()).host;
   const cdp = await ctx.browser().newBrowserCDPSession();
   const alvos = async () => (await cdp.send('Target.getTargets', { filter: [{}] })).targetInfos;
@@ -231,10 +232,19 @@ export async function abrir({ escala = 1, largura = 1280, altura = 900, visivel 
       return { ...r, ms: Date.now() - t0 };
     },
 
-    async fechar() {
+    /** Com guardarPerfil, o mesmo Chrome pode ser aberto de novo depois: abrir({ perfil: nav.perfil }). */
+    async fechar({ guardarPerfil = false } = {}) {
       const processo = ctx.browser()?.process?.();
       const fechou = await Promise.race([ctx.close().then(() => true, () => true), dormir(8000)]);
       if (!fechou) { console.error('  (o navegador de teste demorou a fechar)'); processo?.kill(); }
+      if (guardarPerfil) {
+        // O Windows segura os arquivos até o navegador acabar de sair, e em máquina cheia isso demora. Soltou tudo quando a pasta aceita outro nome.
+        const outro = perfil + '-livre', limite = Date.now() + 40000;
+        for (let solto = false; Date.now() < limite; await dormir(100)) {
+          try { if (!solto) renameSync(perfil, outro); solto = true; renameSync(outro, perfil); return; } catch {}
+        }
+        throw new Error('o navegador de teste não soltou o perfil');
+      }
       try { rmSync(perfil, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch {}
     }
   };

@@ -156,6 +156,8 @@ Não. É baixar, extrair e carregar a pasta no Chrome.
 <summary><b>Cliquei e nada aconteceu.</b></summary>
 
 Espere a página aparecer e clique de novo. Se ela já estava aberta antes de você instalar ou atualizar a extensão, também funciona, sem precisar recarregar a página.
+
+Acabou de trocar os arquivos por uma versão nova? Clique no botão de recarregar do cartão da Página Inteira, em `chrome://extensions`.
 </details>
 
 <details>
@@ -182,6 +184,7 @@ JavaScript puro, sem biblioteca e sem etapa de build.
 
 ```text
 extensao/            a extensão, pronta para carregar no Chrome
+  inicio-*.js        por onde o Chrome começa. O nome leva a versão, para ele nunca ficar com o código antigo
   background.js      recebe o clique, põe as capturas em fila e abre o resultado
   captura.js         a captura do começo ao fim: rolar, fotografar, conferir e repetir se algo mudou
   pagina.js          o que age dentro da página: acha o que rola, prende o que se repete e devolve tudo ao lugar
@@ -207,7 +210,7 @@ npm run preparar
 npm test
 ```
 
-São 196 testes. Cada página de teste tem uma régua colorida que guarda o número de cada linha, e o teste lê a imagem capturada para achar linha que faltou, repetiu ou saiu borrada. `npm run paginas` abre essas páginas em `http://127.0.0.1:8123`, para repetir qualquer caso à mão.
+São 197 testes. Cada página de teste tem uma régua colorida que guarda o número de cada linha, e o teste lê a imagem capturada para achar linha que faltou, repetiu ou saiu borrada. `npm run paginas` abre essas páginas em `http://127.0.0.1:8123`, para repetir qualquer caso à mão.
 
 Quer melhorar alguma coisa? Comece pelo [CONTRIBUTING.md](.github/CONTRIBUTING.md). Achou uma falha de segurança? Veja o [SECURITY.md](.github/SECURITY.md).
 

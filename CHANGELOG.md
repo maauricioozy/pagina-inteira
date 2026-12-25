@@ -1,5 +1,9 @@
 # Histórico de mudanças
 
+## 2.0.7 (25/12/2026)
+
+- Quem trocava os arquivos por uma versão nova e fechava o Chrome sem recarregar a extensão continuava com o código antigo, às vezes com o ícone sem responder ao clique. Agora o Chrome já abre na versão nova, e as telas de resultado continuam abertas.
+
 ## 2.0.6 (25/12/2026)
 
 - Página com vídeo, mapa ou anúncio de outro site ficava muito lenta se você trocasse de aba durante a captura. Em portal de notícia, levava de 40 segundos a um minuto. Agora leva cerca de 20 segundos.

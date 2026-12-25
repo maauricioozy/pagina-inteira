@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Página Inteira",
   "short_name": "Página Inteira",
-  "version": "2.0.6",
+  "version": "2.0.7",
   "description": "Captura a página inteira em imagem ou PDF, inclusive aplicativos que rolam por dentro. Tudo fica no seu computador.",
   "minimum_chrome_version": "141",
   "incognito": "split",
@@ -10,7 +10,7 @@
   "content_security_policy": {
     "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self' data: blob:"
   },
-  "background": { "service_worker": "background.js", "type": "module" },
+  "background": { "service_worker": "inicio-2-0-7.js", "type": "module" },
   "action": {
     "default_title": "Capturar a página inteira (Alt+Shift+F)",
     "default_icon": {
