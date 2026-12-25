@@ -6,6 +6,7 @@
 - Trocar de aba no meio de uma página longa não deixa mais a captura parada.
 - O atalho agora é `Alt+Shift+F`. O anterior, `Alt+Shift+P`, é do próprio Chrome e não funcionava para quem acabava de instalar.
 - Em página protegida ou PDF, que só podem ser fotografados com a aba à frente, sair antes da hora mostra um aviso, e não a foto de outra aba.
+- Mapa, vídeo ou anúncio que a página só mostra depois de carregado não sai mais em branco em computador lento.
 - Depois de trocar os arquivos por uma versão nova, a extensão recomeça mesmo se o aviso for fechado antes da hora.
 
 ## 2.0.3 (24/12/2026)

@@ -52,6 +52,7 @@
   const inquietos = new WeakMap();          // quantas vezes cada elemento mudou
   const novatos = new WeakSet();            // elementos que o site criou durante a captura
   const desistidos = new WeakSet();         // imagens e quadros que não chegaram a tempo
+  const escondidos = new WeakMap();         // quadro que o site escondia até ficar pronto -> quando ele apareceu na tela
   let marcados = new Set(), folhas = new Map(), pausadas = [], videos = [], fundos = new Map();
   let presos = new Set(), regras = new Map(), etiqueta = 0; // peças que ficam como saíram na foto, e as folhas de estilo que as prendem
   let porDesenhar = false, espera = 0;      // animação levada ao fim que o navegador ainda não desenhou, e desde quando a captura espera por isso
@@ -1244,13 +1245,25 @@
   }
 
   /**
+   * O site acaba de mostrar este quadro? Outro site se desenha à parte: o lugar já está aberto, e o que há dentro
+   * ainda leva um instante para ser pintado. A foto tirada antes disso sai com um buraco branco, e ninguém avisa.
+   */
+  function pintando(n) {
+    if (!escondidos.has(n)) return false;
+    const agora = performance.now(), desde = escondidos.get(n) || agora;
+    if (agora - desde < 400) escondidos.set(n, desde);
+    else escondidos.delete(n);
+    return escondidos.has(n);
+  }
+
+  /**
    * Imagens visíveis que ainda não chegaram. "prometidas" são as que o site preenche por script (as que já têm
    * o lugar reservado e nem endereço têm ainda também contam), e os quadros que ele só mostra depois de prontos;
-   * "adiante", as que ele deixou para quando a pessoa rolar até lá. "desenha": há uma tela desenhada
-   * por script (canvas) grande à vista, e o que muda nela ninguém avisa.
+   * "pintando", os quadros que ele acabou de mostrar; "adiante", as imagens que ele deixou para quando a pessoa
+   * rolar até lá. "desenha": há uma tela desenhada por script (canvas) grande à vista, e o que muda nela ninguém avisa.
    */
   function pendencias(desistir) {
-    let faltam = 0, prometidas = 0, pedidos = 0, adiante = 0, desenha = false;
+    let faltam = 0, prometidas = 0, pintam = 0, pedidos = 0, adiante = 0, desenha = false;
     const desistirDe = (n, onde, imagem) => {
       desistidos.add(n);
       if (n.localName !== 'iframe') devendo.set(onde, { imagem, chegou: () => n.complete && n.naturalWidth > 1 });
@@ -1267,12 +1280,14 @@
       const r = n.getBoundingClientRect(), prometida = nome === 'img' && n.naturalWidth <= 1 && !/^https?:/.test(n.currentSrc) &&
         (PROMESSAS.some((a) => n.getAttribute(a)) || (!n.getAttribute('src') && r.width > 40 && r.height > 40 && estilo(n).backgroundImage === 'none'));
       const carregando = nome === 'img' && !n.complete && !!(n.currentSrc || n.src);
+      const oculto = nome === 'iframe' && r.width > 80 && estilo(n).opacity < 0.1;
+      if (oculto) escondidos.set(n, 0);
       if (r.bottom <= -40 || r.top >= innerHeight + 40) {
         if (r.top > 0 && (prometida || carregando) && estaAVista(n, r)) adiante++;
         continue;
       }
-      const oculto = nome === 'iframe' && r.width > 80 && estilo(n).opacity < 0.1;
       if (nome === 'iframe' && !oculto) {
+        if (r.bottom > 0 && r.top < innerHeight && pintando(n)) pintam++;
         // O navegador só registra o carregamento do quadro quando ele termina.
         if (r.width > 80 && r.height > 40 && /^https?:/.test(n.src) && !performance.getEntriesByName(n.src).length &&
           performance.getEntriesByType('resource').length < 240 && estaAVista(n, r)) falta(n);
@@ -1296,7 +1311,7 @@
       }
       falta(f.img, f.n);
     }
-    return { faltam, prometidas, adiante, desenha, porEncher: porEncher(), letras: document.fonts?.status === 'loading' };
+    return { faltam, prometidas, pintando: pintam, adiante, desenha, porEncher: porEncher(), letras: document.fonts?.status === 'loading' };
   }
 
   /**

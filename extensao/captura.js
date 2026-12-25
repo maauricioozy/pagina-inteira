@@ -611,7 +611,7 @@ class Captura {
       // Site com imagem que nunca chega, ou que nunca para de se mexer, vai gastando a paciência.
       const paciencia = [5000, 2000, 1000][Math.min(this.desistencias, 2)];
       const cansou = this.agitada > 4000;
-      const chegando = (c.faltam && passou < paciencia) || (c.prometidas && passou < Math.min(1500, paciencia * 0.75)) || (c.letras && passou < 2500) || (c.porEncher && passou < 5000) || (rede.length && passou < 2500);
+      const chegando = (c.faltam && passou < paciencia) || (c.prometidas && passou < Math.min(1500, paciencia * 0.75)) || (c.pintando && passou < 4000) || (c.letras && passou < 2500) || (c.porEncher && passou < 5000) || (rede.length && passou < 2500);
       const assentando = (refez > 1 && c.sossego < 90 && passou < (cansou ? 500 : 3200)) || (c.surgindo && passou < 4000);
       // Onde a rolagem costuma fazer entrar conteúdo, a página ganha um tempo para reagir antes da foto.
       const reagir = (c.entrou ? calma : this.porTela > 0 ? this.tardou * 1.3 + 40 : costumaEntrar ? 50 : 0) - c.desdeRolou;
@@ -647,7 +647,7 @@ class Captura {
 
       const puxou = Math.abs(d.y - c.y) > 0.5 || Math.abs(d.x - c.x) > 0.5;
       const tamanho = d.jh !== c.jh || d.jw !== c.jw || Math.abs(foto.width - c.jw * dpr) > 2;
-      const novidade = d.mudou || d.faltam > 0 || d.prometidas > 0 || motor.baixando(chegou - 30, d).length > 0 || (c.desenha && !refez);
+      const novidade = d.mudou || d.faltam > 0 || d.prometidas > 0 || d.pintando > 0 || motor.baixando(chegou - 30, d).length > 0 || (c.desenha && !refez);
       const pronta = () => {
         if (atrasada) novidades.push(performance.now());
         motor.aprender(esperados, novidades);

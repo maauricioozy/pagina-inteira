@@ -121,14 +121,14 @@ test('sem a permissão do depurador a captura continua certa, só mais devagar',
 });
 
 /** Finge falta de memória do jeito que o Chrome faz: a tela não guarda o que recebe, a foto não abre, o arquivo não sai. */
-const faltarMemoria = (nav, faltas = {}) => nav.sw.evaluate(({ telas = [0, 0], fotos = [0, 0], arquivos = [0, 0] }) => {
+const faltarMemoria = (nav, faltas = {}) => nav.sw.evaluate(({ telas = [0, 0], soAltas = 0, fotos = [0, 0], arquivos = [0, 0] }) => {
   const tela = OffscreenCanvasRenderingContext2D.prototype, arquivo = OffscreenCanvas.prototype;
   const real = globalThis.memoriaReal ??= { ler: tela.getImageData, abrir: createImageBitmap, gravar: arquivo.convertToBlob };
   const falha = ([de, ate]) => { let n = 0; return () => n >= ate || n++ < de ? false : true; };
   const semTela = falha(telas), semFoto = falha(fotos), semArquivo = falha(arquivos);
   tela.getImageData = function (x, y, w, h) {
     const lido = real.ler.call(this, x, y, w, h);
-    if (w === 1 && h === 1 && this.canvas.height > 3000 && semTela()) lido.data.fill(0);
+    if (w === 1 && h === 1 && this.canvas.height > 3000 && (this.canvas.height < soAltas || semTela())) lido.data.fill(0);
     return lido;
   };
   globalThis.createImageBitmap = (...args) => semFoto() ? Promise.reject(new DOMException('The source image could not be decoded.', 'InvalidStateError')) : real.abrir.apply(globalThis, args);
@@ -149,7 +149,9 @@ test('falta memória por um instante: a imagem sai inteira', () => comNavegador(
 test('a memória não volta: entrega o que deu e avisa, ou explica, e a captura seguinte funciona', () => comNavegador({}, async (nav) => {
   const pagina = await nav.pagina(`${srv.base}/longa`), antes = await estado(pagina);
 
-  await faltarMemoria(nav, { telas: [1, Infinity] });   // só a primeira parte da imagem coube
+  // Só cabe a primeira parte da imagem, que é a mais alta. Contar as telas não serve: em máquina lenta, a barra
+  // amarela do Chrome entra depois da primeira foto, e a captura recomeça com uma tela nova.
+  await faltarMemoria(nav, { soAltas: 16000 });
   let r = await nav.capturar(pagina, { limite: 20000 });
   assert.ok(r.viewer, r.erro);
   assert.match(await avisosDe(r.viewer), /Faltou memória.*parou antes do fim/);
